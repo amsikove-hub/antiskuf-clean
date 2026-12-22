@@ -18,7 +18,6 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: unzip -o ANTISKUF_START.zip
-      - run: sdkmanager "platforms;android-35"
       - run: gradle -p AntiskufClean :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
