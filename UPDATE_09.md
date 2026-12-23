@@ -1,0 +1,1 @@
+Personal nutrition profile, optional measured fat-free mass/body fat, separate muscle mass entry, estimated resting energy using Mifflin-St Jeor or measured FFM regression, activity and goals, example scaled menu. Local profile only; adult estimates, not medical advice.

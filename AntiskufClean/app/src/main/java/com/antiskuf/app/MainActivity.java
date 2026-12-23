@@ -183,6 +183,7 @@ public class MainActivity extends Activity {
         button("Упражнения • техника и мышцы",BLUE,this::showExercises);
         button("Мой прогресс • дневник",PURPLE,this::showHistory);
         button("Питание • дневник КБЖУ",BLUE,this::showNutrition);
+        button("Мой профиль • рост, вес, цель",PURPLE,this::showNutritionProfile);
         button("Привычки • восстановление",PURPLE,this::showHabits);
         button("Настройки • фото, звук, вибрация",MUTED,this::showSettings);
     }
@@ -517,8 +518,11 @@ public class MainActivity extends Activity {
         inPanel(BLUE,()->{text("СЕГОДНЯ",16,BLUE,true);text(Math.round(totals[0])+" ккал"+(goal>0?" / "+goal:""),35,YELLOW,true);
             if(goal>0){ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(goal);p.setProgress((int)Math.min(goal,totals[0]));p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(12)));}
             LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row);for(int i=1;i<4;i++){TextView t=new TextView(this);t.setText(NUT_LABELS[i]+"\n"+nutFmt(totals[i]));t.setTextColor(i==1?BLUE:i==2?PURPLE:YELLOW);t.setTextSize(16);t.setGravity(Gravity.CENTER);row.addView(t,new LinearLayout.LayoutParams(0,dp(66),1));}
+            if(prefs.getInt("profile_kcal",0)>0){text("Цель Б "+prefs.getInt("profile_protein",0)+" г • Ж "+prefs.getInt("profile_fat",0)+" г • У "+prefs.getInt("profile_carb",0)+" г",15,WHITE,true);}
             button(goal>0?"Изменить дневную цель":"Указать свою цель калорий",MUTED,this::setNutritionGoal);
         });
+        button("МОЙ ПРОФИЛЬ • рассчитать КБЖУ",YELLOW,this::showNutritionProfile);
+        if(prefs.getInt("profile_kcal",0)>0)button("Меню под мою цель",PURPLE,this::showPersonalMenu);
         button("🍳  РЕЦЕПТЫ • ЧТО ПРИГОТОВИТЬ",YELLOW,()->showRecipes("Все"));
         button("＋  Продукты • рассчитать порцию",BLUE,this::showFoodCatalog);
         button("＋  Ввести КБЖУ с упаковки",PURPLE,this::manualMeal);
@@ -534,7 +538,55 @@ public class MainActivity extends Activity {
     }
     private void setNutritionGoal(){
         EditText field=new EditText(this);field.setInputType(InputType.TYPE_CLASS_NUMBER);field.setHint("0 — без цели");field.setText(""+prefs.getInt("nutrition_goal",0));
-        new AlertDialog.Builder(this).setTitle("Твоя дневная цель, ккал").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,x)->{try{int v=Integer.parseInt(field.getText().toString());if(v<0||v>20000)throw new Exception();prefs.edit().putInt("nutrition_goal",v).apply();showNutrition();}catch(Exception e){Toast.makeText(this,"Введи корректное значение",Toast.LENGTH_SHORT).show();}}).show();
+        new AlertDialog.Builder(this).setTitle("Твоя дневная цель, ккал").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,x)->{try{int v=Integer.parseInt(field.getText().toString());if(v<0||v>20000)throw new Exception();prefs.edit().putInt("nutrition_goal",v).remove("profile_kcal").apply();showNutrition();}catch(Exception e){Toast.makeText(this,"Введи корректное значение",Toast.LENGTH_SHORT).show();}}).show();
+    }
+    private EditText profileNumber(String title,String key,String hint){
+        text(title,16,WHITE,true);EditText f=new EditText(this);f.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);f.setTextColor(WHITE);f.setHintTextColor(MUTED);f.setHint(hint);f.setText(prefs.getString("profile_"+key,""));content.addView(f,new LinearLayout.LayoutParams(-1,-2));return f;
+    }
+    private android.widget.Spinner profileChoice(String label,String key,String[] options){
+        text(label,16,WHITE,true);android.widget.Spinner s=new android.widget.Spinner(this);s.setAdapter(new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,options));content.addView(s,new LinearLayout.LayoutParams(-1,dp(52)));s.setSelection(Math.max(0,Math.min(options.length-1,prefs.getInt("profile_"+key,0))));return s;
+    }
+    private double profileValue(EditText f){return Double.parseDouble(f.getText().toString().trim().replace(',','.'));}
+    private void showNutritionProfile(){
+        page=3;begin();heading("МОЙ ПРОФИЛЬ","Персональный ориентир питания для взрослых");
+        EditText weight=profileNumber("Вес, кг","weight","Например 86"),height=profileNumber("Рост, см","height","Например 178"),age=profileNumber("Возраст, лет","age","Например 42");
+        android.widget.Spinner sex=profileChoice("Пол для расчётной формулы","sex",new String[]{"Мужской","Женский"});
+        android.widget.Spinner activity=profileChoice("Уровень активности","activity",new String[]{"Низкая • преимущественно сидя","Лёгкая • регулярные прогулки","Средняя • тренировки 3–5 раз в неделю","Высокая • большие нагрузки"});
+        android.widget.Spinner goal=profileChoice("Цель","goal",new String[]{"Поддержание веса","Постепенное снижение веса","Набор массы","Выносливость"});
+        EditText fat=profileNumber("Процент жира, если известен (необязательно)","bodyfat","Например 22");EditText lean=profileNumber("Безжировая масса, кг (необязательно)","lean","Если измерена");EditText muscle=profileNumber("Мышечная масса, кг (необязательно)","muscle","Показание весов");
+        text("Безжировая масса включает мышцы, кости и органы. Мышечная масса — не то же самое. Если известен только вес мышц, расчёт энергии использует рост, вес и возраст.",14,MUTED,false);
+        text("Оценка не предназначена для беременности, грудного вскармливания, несовершеннолетних, заболеваний с особыми требованиями к питанию или расстройств пищевого поведения.",14,MUTED,false);
+        button("РАССЧИТАТЬ МОЁ КБЖУ",YELLOW,()->{try{
+            double w=profileValue(weight),h=profileValue(height),a=profileValue(age),bf=fat.getText().toString().trim().isEmpty()?0:profileValue(fat),ff=lean.getText().toString().trim().isEmpty()?0:profileValue(lean),mm=muscle.getText().toString().trim().isEmpty()?0:profileValue(muscle);
+            int sx=sex.getSelectedItemPosition(),ac=activity.getSelectedItemPosition(),go=goal.getSelectedItemPosition();
+            if(!Double.isFinite(w+h+a+bf+ff+mm)||w<35||w>300||h<125||h>230||a<18||a>90||bf<0||bf>=65||(bf>0&&bf<5)||ff<0||ff>w||(ff>0&&ff<w*.35)||mm<0||mm>w|| (ff>0&&mm>ff))throw new Exception();
+            if(bf>0){double fromFat=w*(1-bf/100);if(ff>0&&Math.abs(ff-fromFat)>w*.05)throw new Exception();if(ff==0)ff=fromFat;}
+            if(ff>0&&mm>ff)throw new Exception();
+            double bmi=w/Math.pow(h/100,2);double rest=ff>0?19.7*ff+413:10*w+6.25*h-5*a+(sx==0?5:-161);
+            double maintenance=rest*new double[]{1.3,1.5,1.7,1.95}[ac];
+            if(bmi<18.5&&go==1){Toast.makeText(this,"При низком ИМТ не рассчитываем дефицит. Выбери поддержание и обсуди питание с врачом.",Toast.LENGTH_LONG).show();return;}
+            double target=maintenance+(go==1?-Math.min(300,maintenance*.10):go==2?Math.min(250,maintenance*.08):0);
+            if(target<(sx==0?1500:1200)||target>6500){Toast.makeText(this,"Для таких данных нужна индивидуальная оценка специалиста.",Toast.LENGTH_LONG).show();return;}
+            int kcal=(int)Math.round(target/10)*10;double reference=Math.min(w,27.5*Math.pow(h/100,2));if(ff>0)reference=Math.min(w,Math.max(reference,ff));
+            int protein=(int)Math.round(Math.min(reference*(ac==0?1.2:go==2||go==1?1.6:1.4),kcal*.30/4)),f=(int)Math.round(kcal*.30/9),c=(int)Math.round((kcal-protein*4-f*9)/4.);
+            SharedPreferences.Editor ed=prefs.edit();String[] keys={"weight","height","age","bodyfat","lean","muscle"};EditText[] fields={weight,height,age,fat,lean,muscle};for(int i=0;i<keys.length;i++)ed.putString("profile_"+keys[i],fields[i].getText().toString().trim());ed.putInt("profile_sex",sx).putInt("profile_activity",ac).putInt("profile_goal",go).putInt("profile_kcal",kcal).putInt("profile_protein",protein).putInt("profile_fat",f).putInt("profile_carb",c).putInt("profile_maintenance",(int)Math.round(maintenance)).putInt("profile_rest",(int)Math.round(rest)).putInt("nutrition_goal",kcal).apply();showPersonalMenu();
+        }catch(Exception e){Toast.makeText(this,"Проверь рост, вес, возраст и данные состава тела. Необязательные поля можно оставить пустыми.",Toast.LENGTH_LONG).show();}});
+        button("К питанию",BLUE,this::showNutrition);
+    }
+    private void showPersonalMenu(){
+        page=3;begin();heading("ПИТАНИЕ ПОД ТВОЮ ЦЕЛЬ","Пример дневного меню с масштабированием порций");
+        int kcal=prefs.getInt("profile_kcal",0);if(kcal<=0){button("Заполнить профиль",YELLOW,this::showNutritionProfile);button("К питанию",BLUE,this::showNutrition);return;}
+        inPanel(BLUE,()->{text(kcal+" ккал / день",34,YELLOW,true);text("Белки "+prefs.getInt("profile_protein",0)+" г • Жиры "+prefs.getInt("profile_fat",0)+" г • Углеводы "+prefs.getInt("profile_carb",0)+" г",18,WHITE,true);text("Поддержание: "+prefs.getInt("profile_maintenance",0)+" ккал • покой: "+prefs.getInt("profile_rest",0)+" ккал",14,MUTED,false);});
+        text("Пример, не лечебная диета. Меню приблизительно подбирается под калории; фактические БЖУ ниже могут отличаться от целей.",15,MUTED,false);
+        String[] categories={"Завтрак","Обед","Ужин","Перекус"};double[] parts={.27,.33,.28,.12};double[] sum=new double[4];
+        int variant=prefs.getInt("menu_variant",0);
+        for(int i=0;i<categories.length;i++){final String cat=categories[i];java.util.ArrayList<NutritionData.Recipe> matches=new java.util.ArrayList<>();for(NutritionData.Recipe r:NutritionData.RECIPES)if(r.category.equals(cat))matches.add(r);if(matches.isEmpty())continue;
+            NutritionData.Recipe best=matches.get(Math.floorMod(variant,matches.size()));double[] original=best.totals();double scale=Math.max(.35,Math.min(2.5,kcal*parts[i]/Math.max(1,original[0])));double[] vals=NutritionData.scale(original,scale);for(int j=0;j<4;j++)sum[j]+=vals[j];final double grams=best.weight()*scale;
+            inPanel(PURPLE,()->{text(cat+" • "+best.name,20,WHITE,true);recipeArt(best.art,155,false);text("Вес ингредиентов: "+Math.round(grams)+" г",16,BLUE,true);text(macroLine(vals),17,YELLOW,true);
+                for(int j=0;j<best.ids.length;j++)text(NutritionData.FOODS[best.ids[j]].name+" — "+Math.round(best.grams[j]*scale)+" г",14,WHITE,false);
+                button("Рецепт",BLUE,()->showRecipe(best));button("Добавить эту порцию",YELLOW,()->addMeal(best.name,cat,grams,vals));});
+        }
+        text("ИТОГО ПРИМЕРНО: "+macroLine(sum),20,YELLOW,true);button("Другой вариант меню",PURPLE,()->{prefs.edit().putInt("menu_variant",variant+1).apply();showPersonalMenu();});button("Изменить профиль",BLUE,this::showNutritionProfile);button("К дневнику",YELLOW,this::showNutrition);
     }
     private String mealCategory(int i){return new String[]{"Завтрак","Обед","Ужин","Перекус"}[i];}
     private void manualMeal(){
