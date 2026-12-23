@@ -14,6 +14,10 @@ final class LogicTest {
   for(NutritionData.Recipe r:NutritionData.RECIPES){check(r.ids.length==r.grams.length&&r.weight()>0,"recipe");double[] sum=new double[4];for(int i=0;i<r.ids.length;i++){check(r.ids[i]>=0&&r.ids[i]<NutritionData.FOODS.length&&r.grams[i]>0,"ingredient");for(int k=0;k<4;k++)sum[k]+=NutritionData.FOODS[r.ids[i]].n[k]*r.grams[i]/100.;}for(int k=0;k<4;k++){near(r.totals()[k],sum[k]);near(NutritionData.scale(r.totals(),0.5)[k],sum[k]/2);}}
   for(int age=20;age<80;age++)for(int sex=0;sex<2;sex++){double[] a=FitnessData.reference(age,sex);check(a!=null&&a[0]<a[1]&&a[1]<a[2],"reference");}
   check(FitnessData.reference(19,0)==null&&FitnessData.reference(80,0)==null,"age limits");near(FitnessData.rockport(42,0,80,15,130),132.853-0.0769*80*2.20462262-0.3877*42+6.315-3.2649*15-0.1565*130);
+  check(CoachData.recovery(8,0,0,false)==0,"recovery good");check(CoachData.recovery(4,0,0,false)==1,"sleep");check(CoachData.recovery(8,0,0,true)==2,"symptoms");
+  check(CoachData.target(15,new int[]{0,0},true)==6,"initial target");check(CoachData.target(15,new int[]{8,8},true)==9,"confirmed progression");check(CoachData.target(15,new int[]{8,8},false)==8,"no progression");check(CoachData.target(15,new int[]{12,12},true)==9,"cap");
+  for(int i=0;i<12;i++)check(CoachData.lightWeek(i)==(i==3||i==7||i==11),"recovery week");
+  check(CoachData.rank(0)==0&&CoachData.rank(5)==1&&CoachData.rank(15)==2&&CoachData.rank(30)==3&&CoachData.rank(60)==4,"ranks");
   System.out.println("PASS: "+checks+" assertions");
  }
 }

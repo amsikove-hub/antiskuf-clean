@@ -244,7 +244,7 @@ public class MainActivity extends Activity {
         Bitmap b=assetBitmap(asset);if(b!=null){ImageView v=new ImageView(this);v.setImageBitmap(b);v.setScaleType(ImageView.ScaleType.CENTER_CROP);v.setBackground(shape(SURFACE,accent));v.setClipToOutline(true);row.addView(v,new LinearLayout.LayoutParams(dp(114),dp(64)));}
         row.setContentDescription(title+", "+sub);row.setOnClickListener(v->action.run());
     }
-    private void showSports(){page=3;begin();heading("ТРЕНИРОВКИ","Твой спорт • твой ритм");
+    private void showSports(){page=3;begin();heading("ТРЕНИРОВКИ","Твой спорт • твой ритм");button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);
         sportTile("Турники","Подтягивания и варианты","motion/pull.jpg",MAGENTA,()->showExerciseCategory("Турник"));
         sportTile("Брусья","Отжимания и пресс","motion/dip.jpg",BLUE,()->showExerciseCategory("Брусья"));
         sportTile("Бег","Техника, интервалы, GPS","motion/run.jpg",MAGENTA,this::showRunning);
@@ -282,11 +282,106 @@ public class MainActivity extends Activity {
         button("▶  Начать "+name,YELLOW,()->{if(session&&!sport.equals(name)){new AlertDialog.Builder(this).setMessage("Сначала заверши текущую тренировку: "+sport).setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();}else{sport=name;showTimer();}});
         button("На главную",MUTED,this::showHome);
     }
+    private EditText coachField(String label,String key,String hint){
+        text(label,15,BLUE,true);EditText f=new EditText(this);f.setTextColor(WHITE);f.setHintTextColor(MUTED);f.setInputType(InputType.TYPE_CLASS_NUMBER);f.setHint(hint);if(prefs.contains(key))f.setText(""+prefs.getInt(key,0));content.addView(f);return f;
+    }
+    private int optionalInt(EditText v,int min,int max){String s=v.getText().toString().trim();if(s.isEmpty())return 0;int n=Integer.parseInt(s);if(n<min||n>max)throw new IllegalArgumentException();return n;}
+    private android.widget.Spinner trainerChoice(String[] labels,int selected){
+        android.widget.Spinner s=new android.widget.Spinner(this);android.widget.ArrayAdapter<String> a=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels);s.setAdapter(a);s.setSelection(Math.max(0,Math.min(labels.length-1,selected)));content.addView(s);return s;
+    }
+    private int recoveryState(){
+        String key="recovery_"+today()+"_";if(!prefs.contains(key+"sleep"))return -1;
+        return CoachData.recovery(prefs.getInt(key+"sleep",0),prefs.getInt(key+"fatigue",0),prefs.getInt(key+"sore",0),prefs.getBoolean(key+"symptom",false));
+    }
+    private void showRecovery(){
+        page=3;begin();heading("ВОССТАНОВЛЕНИЕ","Дневник самочувствия • "+today());
+        String k="recovery_"+today()+"_";
+        int current=recoveryState();
+        inPanel(PURPLE,()->{text(current<0?"Самочувствие ещё не отмечено":CoachData.recoveryLabel(current),22,current==2?0xffff8290:YELLOW,true);text("Это ориентир по твоим ответам, а не медицинская оценка готовности.",14,MUTED,false);});
+        text("Сколько часов ты спал прошлой ночью?",17,WHITE,true);
+        EditText sleep=new EditText(this);sleep.setTextColor(WHITE);sleep.setInputType(InputType.TYPE_CLASS_NUMBER);sleep.setHint("0–24 ч");if(prefs.contains(k+"sleep"))sleep.setText(""+prefs.getInt(k+"sleep",0));content.addView(sleep);
+        text("Усталость",17,WHITE,true);android.widget.Spinner fatigue=trainerChoice(new String[]{"Нет / небольшая","Умеренная","Сильная"},prefs.getInt(k+"fatigue",0));
+        text("Болезненность мышц",17,WHITE,true);android.widget.Spinner sore=trainerChoice(new String[]{"Нет / небольшая","Умеренная","Сильная"},prefs.getInt(k+"sore",0));
+        android.widget.CheckBox symptom=new android.widget.CheckBox(this);symptom.setTextColor(WHITE);symptom.setText("Есть боль в груди, необычная одышка, головокружение или острое недомогание");symptom.setChecked(prefs.getBoolean(k+"symptom",false));content.addView(symptom);
+        button("СОХРАНИТЬ САМОЧУВСТВИЕ",YELLOW,()->{try{if(sleep.getText().toString().trim().isEmpty())throw new Exception();int hours=Integer.parseInt(sleep.getText().toString());if(hours<0||hours>24)throw new Exception();prefs.edit().putInt(k+"sleep",hours).putInt(k+"fatigue",fatigue.getSelectedItemPosition()).putInt(k+"sore",sore.getSelectedItemPosition()).putBoolean(k+"symptom",symptom.isChecked()).apply();showRecovery();}catch(Exception e){Toast.makeText(this,"Укажи количество часов сна от 0 до 24",Toast.LENGTH_SHORT).show();}});
+        if(current==2)text("Отложи тренировку. При новых или выраженных симптомах обратись за медицинской помощью; при сильной боли в груди, обмороке или выраженной одышке нужна экстренная помощь.",17,0xffff8290,true);
+        else if(current==1)text("Сегодня лучше сократить нагрузку или выбрать спокойное восстановление. Не тренируйся через боль.",17,YELLOW,true);
+        else if(current==0)text("Если нет других ограничений и самочувствие хорошее, выбирай посильную тренировку без отказа.",17,WHITE,false);
+        text("ПУЛЬС В ПОКОЕ • ручная запись",17,BLUE,true);EditText pulse=coachField("Уд/мин (если измерен в покое)",k+"pulse","Необязательно");
+        button("Сохранить пульс в покое",BLUE,()->{try{int p=optionalInt(pulse,20,250);if(p==0)prefs.edit().remove(k+"pulse").apply();else prefs.edit().putInt(k+"pulse",p).apply();showRecovery();}catch(Exception e){Toast.makeText(this,"Проверь значение пульса",Toast.LENGTH_SHORT).show();}});
+        text("Последние 7 дней",20,BLUE,true);for(int i=0;i<7;i++){String day=java.time.LocalDate.now().minusDays(i).toString(),q="recovery_"+day+"_";if(prefs.contains(q+"sleep"))text(day+" • сон "+prefs.getInt(q+"sleep",0)+" ч • "+CoachData.recoveryLabel(CoachData.recovery(prefs.getInt(q+"sleep",0),prefs.getInt(q+"fatigue",0),prefs.getInt(q+"sore",0),prefs.getBoolean(q+"symptom",false)))+(prefs.contains(q+"pulse")?" • пульс "+prefs.getInt(q+"pulse",0):""),15,WHITE,false);}
+        button("К персональному тренеру",YELLOW,this::showCoach);button("На главную",MUTED,this::showHome);
+    }
+    private int[] recentMinimums(String exercise){
+        JSONArray a=history();int[] v={0,0};int found=0;for(int i=0;i<a.length()&&found<2;i++){JSONObject j=a.optJSONObject(i);if(j==null||!guideNames[3].equals(j.optString("sport"))||j.optInt("rounds")<j.optInt("planned_rounds",1))continue;JSONArray log=j.optJSONArray("exercise_log");if(log==null)continue;int min=Integer.MAX_VALUE;for(int n=0;n<log.length();n++){JSONObject set=log.optJSONObject(n);if(set!=null&&exercise.equals(set.optString("exercise"))&&set.optInt("count")>=0)min=Math.min(min,set.optInt("count"));}if(min!=Integer.MAX_VALUE)v[found++]=min;}return v;
+    }
+    private void showCoach(){
+        page=3;begin();heading("ПЕРСОНАЛЬНЫЙ ТРЕНЕР","План по твоим возможностям • 40+");
+        int ready=recoveryState();text(ready<0?"Перед занятием отметь самочувствие.":CoachData.recoveryLabel(ready),19,ready==2?0xffff8290:YELLOW,true);
+        button("Отметить самочувствие",BLUE,this::showRecovery);
+        text("Введи уже известные результаты. Не нужно специально выполнять максимальное число повторений. 0 или пустое поле — результат неизвестен.",15,MUTED,false);
+        EditText age=coachField("Возраст, лет","coach_age","40"),pull=coachField("Подтягивания • максимум","coach_pull","Например, 15"),dip=coachField("Брусья • максимум","coach_dip","Например, 20"),push=coachField("Отжимания • максимум","coach_push","Например, 25");
+        android.widget.CheckBox easy=new android.widget.CheckBox(this);easy.setTextColor(WHITE);easy.setText("Две последние аналогичные тренировки были лёгкими, оставалось не менее 3 повторений в запасе");content.addView(easy);
+        button("СОХРАНИТЬ И ПОДОБРАТЬ НАГРУЗКУ",YELLOW,()->{try{
+            int a=optionalInt(age,18,99),p=optionalInt(pull,0,100),d=optionalInt(dip,0,150),u=optionalInt(push,0,200);
+            prefs.edit().putInt("coach_age",a).putInt("coach_pull",p).putInt("coach_dip",d).putInt("coach_push",u).apply();showCoachResult(easy.isChecked());
+        }catch(Exception e){Toast.makeText(this,"Проверь возраст и количество повторений",Toast.LENGTH_LONG).show();}});
+        text("Тренер использует правила подбора нагрузки и записанные результаты. Он не ставит диагнозы и не заменяет тренера или врача.",14,MUTED,false);
+        button("Календарь на 12 недель",PURPLE,()->showCalendar(0));button("Личные рекорды",BLUE,this::showRecords);button("На главную",MUTED,this::showHome);
+    }
+    private void showCoachResult(boolean easy){
+        page=3;begin();heading("ТВОЯ ТРЕНИРОВКА","Рекомендация • можно изменить перед стартом");
+        int state=recoveryState();if(state==2){text("Отложи тренировку и оцени симптомы. Сегодня приложение не предлагает силовую нагрузку.",20,0xffff8290,true);button("К самочувствию",YELLOW,this::showRecovery);button("Назад",BLUE,this::showCoach);return;}
+        int p=prefs.getInt("coach_pull",0),d=prefs.getInt("coach_dip",0),u=prefs.getInt("coach_push",0);boolean known=p>=5&&d>=5&&u>=5;int id=known?3:4;
+        int[] targets=known?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:new int[]{3,4,6,6};
+        if(state==1)for(int i=0;i<targets.length;i++)targets[i]=Math.max(1,targets[i]/2);
+        int rounds=state==0&&known?2:1;
+        text(known?"Силовой круг • турник и брусья":"Облегчённый круг • варианты с опорой",23,YELLOW,true);text("Кругов: "+rounds+" • отдых 90 с • между кругами 180 с",16,BLUE,true);
+        for(int i=0;i<targets.length;i++)text((i+1)+". "+guidePlans[id][i]+" — "+targets[i]+" повт.",17,WHITE,false);
+        text("Оставляй 2–3 повторения в запасе. Если движение слишком сложное, выбери облегчённую версию или пропусти упражнение. Повышение нагрузки — только после твоего подтверждения.",15,MUTED,false);
+        button("ОТКРЫТЬ ГОТОВЫЙ КОМПЛЕКС",YELLOW,()->prepareCircuit(id,targets,rounds,90));
+        button("Изменить данные",BLUE,this::showCoach);button("На главную",MUTED,this::showHome);
+    }
+    private java.time.LocalDate planStart(){
+        try{return java.time.LocalDate.parse(prefs.getString("coach_calendar_start",today()));}catch(Exception e){return java.time.LocalDate.now();}
+    }
+    private java.util.HashSet<String> trainingDays(){
+        java.util.HashSet<String> days=new java.util.HashSet<>();JSONArray list=history();java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT);
+        for(int i=0;i<list.length();i++){JSONObject j=list.optJSONObject(i);if(j!=null&&j.optLong("date")>0&&j.optLong("duration")>=60000)days.add(fmt.format(new java.util.Date(j.optLong("date"))));}return days;
+    }
+    private void showCalendar(int week){
+        page=3;begin();heading("КАЛЕНДАРЬ ТРЕНИРОВОК","12 недель • чередование нагрузки и отдыха");
+        java.time.LocalDate start=planStart(),now=java.time.LocalDate.now();if(!prefs.contains("coach_calendar_start"))prefs.edit().putString("coach_calendar_start",start.toString()).apply();
+        final int index=Math.max(0,Math.min(11,week));int cur=(int)Math.max(0,Math.min(11,java.time.temporal.ChronoUnit.DAYS.between(start,now)/7));java.util.HashSet<String> days=trainingDays();
+        text("Неделя "+(index+1)+" из 12 • "+(CoachData.lightWeek(index)?"облегчённая":"основная"),23,YELLOW,true);
+        compactRow(new String[]{"‹ Неделя","Текущая","Неделя ›"},new Runnable[]{()->showCalendar(index-1),()->showCalendar(cur),()->showCalendar(index+1)});
+        String[] labels={"Силовая тренировка","Восстановление","Лёгкая аэробная тренировка","Отдых","Силовая тренировка","Прогулка","Отдых"};
+        for(int i=0;i<7;i++){final int day=i;java.time.LocalDate date=start.plusDays(index*7L+i);boolean logged=days.contains(date.toString());inPanel(date.equals(now)?YELLOW:BLUE,()->{text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd.MM",new Locale("ru")))+" • "+(logged?"есть запись в дневнике":date.equals(now)?"сегодня":""),15,BLUE,true);text(labels[day],20,WHITE,true);text(day==0||day==4?(CoachData.lightWeek(index)?"1 лёгкий круг, без увеличения нагрузки":"1–2 посильных круга, без отказа"):day==2?(CoachData.lightWeek(index)?"10–15 мин в лёгком темпе":"15–25 мин в разговорном темпе"):day==5?"10–20 мин, если комфортно":"Отдых или лёгкая подвижность",15,MUTED,false);
+            if(date.equals(now)&&!logged){if(day==0||day==4)button("Подобрать силовой круг",YELLOW,this::showCoach);else if(day==2)compactRow(new String[]{"Бег","Лыжи","Ходьба"},new Runnable[]{this::showRunning,this::showSki,()->showSport("Ходьба")});else button("Самочувствие",BLUE,this::showRecovery);}
+        });}
+        text("Расписание рекомендательное. Запись в дневнике означает, что в этот день была сохранена тренировка, а не обязательно выполнен именно этот план. Нагрузку повышай только при хорошем восстановлении.",14,MUTED,false);
+        button("Начать новый план с сегодняшнего дня",PURPLE,()->new AlertDialog.Builder(this).setMessage("Начать календарь заново? Дневник и рекорды останутся.").setNegativeButton("Отмена",null).setPositiveButton("Начать",(d,x)->{prefs.edit().putString("coach_calendar_start",today()).apply();showCalendar(0);}).show());
+        button("На главную",YELLOW,this::showHome);
+    }
+    private void showRecords(){
+        page=3;begin();heading("ЛИЧНЫЕ РЕКОРДЫ","Только записанные результаты • без выдуманных показателей");
+        JSONArray list=history();int days=trainingDays().size(),rank=CoachData.rank(days);String[] titles={"Новобранец","Боец","Атлет","Мастер","Легенда АНТИСКУФА"};int[] levels={0,5,15,30,60};
+        inPanel(YELLOW,()->{text("♛ "+titles[rank],28,YELLOW,true);text("Дней с тренировками в доступном дневнике: "+days,17,WHITE,true);if(rank<4){text("До следующего звания: "+Math.max(0,levels[rank+1]-days)+" тренировочных дней",15,BLUE,false);ProgressBar b=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);b.setMax(levels[rank+1]-levels[rank]);b.setProgress(days-levels[rank]);b.setProgressTintList(android.content.res.ColorStateList.valueOf(YELLOW));content.addView(b);}});
+        java.util.TreeMap<String,Integer> best=new java.util.TreeMap<>();double longest=0,fast=Double.POSITIVE_INFINITY;long longestTime=0;int maxRounds=0;
+        for(int i=0;i<list.length();i++){JSONObject j=list.optJSONObject(i);if(j==null)continue;longestTime=Math.max(longestTime,j.optLong("duration"));maxRounds=Math.max(maxRounds,j.optInt("rounds"));JSONArray log=j.optJSONArray("exercise_log");if(log!=null)for(int n=0;n<log.length();n++){JSONObject s=log.optJSONObject(n);if(s!=null&&!s.optString("exercise").isEmpty()&&s.optInt("count")>0)best.merge(s.optString("exercise")+(s.optString("unit").equals("сек")?" (с)":" (повт.)"),s.optInt("count"),Math::max);}
+            JSONObject o=j.optJSONObject("outdoor");if(o!=null&&o.optBoolean("gps")&&j.optString("sport").startsWith("Бег")){double meters=o.optDouble("meters",0);long dur=j.optLong("duration");if(Double.isFinite(meters)&&meters>0){longest=Math.max(longest,meters);if(meters>=1000&&dur>0)fast=Math.min(fast,dur/meters);}}}
+        text("СИЛОВЫЕ РЕКОРДЫ • один подход",19,BLUE,true);if(best.isEmpty())text("Пока нет записанных подходов. Выполни комплекс и сохрани фактические повторения.",15,MUTED,false);for(java.util.Map.Entry<String,Integer> v:best.entrySet())text(v.getKey()+" — "+v.getValue(),18,WHITE,true);
+        text("Кругов за тренировку: "+maxRounds,18,YELLOW,true);text("Самая длительная тренировка: "+formatTime(longestTime),18,WHITE,true);
+        text("БЕГОВЫЕ РЕКОРДЫ",19,BLUE,true);text(longest>0?String.format(new Locale("ru"),"Самый длинный маршрут: %.2f км",longest/1000):"Нет записанных маршрутов бега",18,WHITE,true);
+        text(Double.isFinite(fast)?"Лучший средний темп маршрута от 1 км: "+WorkoutLogic.pace(fast)+" мин/км":"Нет подходящих данных о темпе",17,WHITE,false);
+        text("Звания зависят от регулярности, а не от величины нагрузки. Рекорды рассчитаны по доступной истории (до 200 тренировок), а силовые результаты вводятся вручную.",14,MUTED,false);
+        button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);
+    }
     private void showPlan(){
         page=3;begin();heading("План на сегодня",today()+" • "+done()+" из 5");
         String[] steps={"Разминка 5–10 минут","Основная тренировка в комфортном темпе","Заминка и лёгкая растяжка","Вода и восстановление","Отметить результат в дневнике"};
         for(int i=0;i<steps.length;i++){final int index=i;boolean checked=prefs.getBoolean(planKey(i),false);button((checked?"✓  ":"○  ")+steps[i],checked?YELLOW:BLUE,()->{prefs.edit().putBoolean(planKey(index),!checked).apply();showPlan();});}
-        button("Выбрать спорт",YELLOW,this::showSports);button("На главную",MUTED,this::showHome);
+        button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);button("Календарь тренировок",BLUE,()->showCalendar(0));button("Самочувствие и восстановление",PURPLE,this::showRecovery);button("Выбрать спорт",YELLOW,this::showSports);button("На главную",MUTED,this::showHome);
     }
     private void showExercises(){showExerciseCategory("Все");}
     private void showExerciseCategory(String category){
@@ -374,7 +469,7 @@ public class MainActivity extends Activity {
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
     private void showHistory(){
-        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);
+        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);button("Личные рекорды и спортивные звания",YELLOW,this::showRecords);button("Самочувствие и восстановление",BLUE,this::showRecovery);button("Календарь тренировок",PURPLE,()->showCalendar(0));
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
@@ -723,6 +818,7 @@ public class MainActivity extends Activity {
     private void showGuidePlans(){
         page=3;begin();heading("ГОТОВЫЕ ТРЕНИРОВКИ","Выбери программу и выполняй шаг за шагом");
         if(guidedPlan>=0){button("Продолжить текущую программу",YELLOW,this::showGuide);}
+        button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);button("Календарь тренировок",BLUE,()->showCalendar(0));
         for(int i=0;i<guideNames.length;i++){final int id=i;inPanel(i==1?MAGENTA:BLUE,()->{
             text(guideNames[id],25,WHITE,true);text(id>=3?"КРУГОВОЙ КОМПЛЕКС • настрой повторения и отдых":id==0?"Начальный уровень • 2 подхода":id==1?"Подготовленный уровень • 3 подхода":"Средний уровень • 2 подхода",15,BLUE,true);
             for(int j=0;j<guidePlans[id].length;j++)text(guidePlans[id][j]+" • "+guideTargets[id][j]+(guidePlans[id][j].equals("Планка")?" сек":" повт."),16,WHITE,false);
@@ -744,19 +840,21 @@ public class MainActivity extends Activity {
     }
     private EditText circuitField(String label,int value){text(label,15,BLUE,true);EditText v=new EditText(this);v.setTextColor(WHITE);v.setInputType(InputType.TYPE_CLASS_NUMBER);v.setText(""+value);content.addView(v);return v;}
     private int circuitNumber(EditText v,int low,int high){int n=Integer.parseInt(v.getText().toString());if(n<low||n>high)throw new IllegalArgumentException();return n;}
-    private void prepareCircuit(int id){
+    private void prepareCircuit(int id){prepareCircuit(id,null,0,75);}
+    private void prepareCircuit(int id,int[] preset,int roundsPreset,int restPreset){
+        if(session){showTimer();return;}
         page=3;begin();heading(guideNames[id],"Разминка 5–10 минут • одна станция за другой");
         text("Подбирай посильные повторения, оставляя 2–3 в запасе. При боли, необычной одышке или головокружении остановись.",15,WHITE,false);
-        EditText rounds=circuitField("Количество кругов (1–5)",id==3?3:2);
-        EditText rest=circuitField("Отдых между упражнениями, с (30–300)",75);
-        EditText between=circuitField("Отдых между кругами, с (60–600)",150);
+        EditText rounds=circuitField("Количество кругов (1–5)",preset==null?(id==3?3:2):roundsPreset);
+        EditText rest=circuitField("Отдых между упражнениями, с (30–300)",restPreset);
+        EditText between=circuitField("Отдых между кругами, с (60–600)",preset==null?150:180);
         EditText[] targets=new EditText[guidePlans[id].length];
         if(id==3){
-            EditText pull=circuitField("Максимум чистых подтягиваний (например, 15)",15);
-            EditText dip=circuitField("Максимум отжиманий на брусьях (например, 20)",20);
+            EditText pull=circuitField("Максимум чистых подтягиваний (например, 15)",prefs.getInt("coach_pull",15));
+            EditText dip=circuitField("Максимум отжиманий на брусьях (например, 20)",prefs.getInt("coach_dip",20));
             button("Подобрать рабочие повторения • 60 % от максимума",BLUE,()->{try{int a=circuitNumber(pull,1,100),b=circuitNumber(dip,1,150);targets[0].setText(""+Math.max(1,(int)Math.floor(a*.6)));targets[1].setText(""+Math.max(1,(int)Math.floor(b*.6)));}catch(Exception ex){Toast.makeText(this,"Укажи реальные максимумы",Toast.LENGTH_SHORT).show();}});
         }
-        for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+" • повторения",guideTargets[id][i]);
+        for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+" • повторения",preset==null?guideTargets[id][i]:preset[i]);
         button("НАЧАТЬ ТРЕНИРОВКУ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
             int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);int[] t=new int[targets.length];for(int i=0;i<t.length;i++)t[i]=circuitNumber(targets[i],1,100);
             if(session||guidedPlan>=0){showTimer();return;}

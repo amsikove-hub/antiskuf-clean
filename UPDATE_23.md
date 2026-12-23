@@ -1,0 +1,1 @@
+Phase 1: rule-based personal coach and editable circuit presets, local daily recovery diary, 12-week calendar, recorded personal bests and consistency ranks. Approved home and all existing media unchanged. No cloud AI, no automatic medical clearance, no camera analysis or background tracking yet.
