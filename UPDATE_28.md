@@ -1,0 +1,1 @@
+Separate exercise category screens, fixed back arrow, right-swipe gesture and Android back, restoring scroll after exercise detail. Home unchanged. Gesture tests added.

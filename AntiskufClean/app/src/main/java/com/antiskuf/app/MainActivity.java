@@ -58,6 +58,11 @@ public class MainActivity extends Activity {
     private static final int YELLOW = Color.rgb(237,228,77), WHITE = Color.rgb(247,246,255);
     private static final int MUTED = Color.rgb(180,177,200);
     private LinearLayout content,shell;
+    private ScrollView catalogScroll;
+    private Runnable catalogBack;
+    private float swipeX,swipeY,swipeMaxY;
+    private boolean swipeTracking;
+    private long swipeStarted;
     private boolean homeNav;
     private TextView clock, heart, heartStatus;
     private LinearLayout devices;
@@ -145,10 +150,11 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff080f24}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(13)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
+        catalogBack=null;swipeTracking=false;
         if(devices!=null&&monitor!=null)monitor.stopScan();
         clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;java.util.Arrays.fill(outdoorValues,null);outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
         shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07132d,0xff060914,0xff250a36}));Bitmap lightning=assetBitmap("personal/lightning.jpg");if(lightning!=null)shell.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(),lightning));homeNav=false;
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        ScrollView scroll=new ScrollView(this);catalogScroll=scroll;scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(10),dp(8),dp(10),dp(12));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(shell);
     }
     private TextView text(String label, int size, int color, boolean bold) {
@@ -272,8 +278,8 @@ public class MainActivity extends Activity {
         row.setContentDescription(title+", "+sub);row.setOnClickListener(v->action.run());
     }
     private void showSports(){page=3;begin();heading("ТРЕНИРОВКИ","Твой спорт • твой ритм");button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);
-        sportTile("Турники","Подтягивания и варианты","motion/pull.jpg",MAGENTA,()->showExerciseCategory("Турник"));
-        sportTile("Брусья","Отжимания и пресс","motion/dip.jpg",BLUE,()->showExerciseCategory("Брусья"));
+        sportTile("Турники","Подтягивания и варианты","motion/pull.jpg",MAGENTA,()->showExerciseCategory("Турник",this::showSports,0));
+        sportTile("Брусья","Отжимания и пресс","motion/dip.jpg",BLUE,()->showExerciseCategory("Брусья",this::showSports,0));
         sportTile("Бег","Техника, интервалы, GPS","motion/run.jpg",MAGENTA,this::showRunning);
         sportTile("Ходьба","Дистанция и шаги","motion/walk.jpg",BLUE,()->showSport("Ходьба"));
         sportTile("Лыжи","Обучение с нуля, 8 недель","motion/skate.jpg",YELLOW,this::showSki);
@@ -455,18 +461,42 @@ public class MainActivity extends Activity {
         for(int i=0;i<steps.length;i++){final int index=i;boolean checked=prefs.getBoolean(planKey(i),false);button((checked?"✓  ":"○  ")+steps[i],checked?YELLOW:BLUE,()->{prefs.edit().putBoolean(planKey(index),!checked).apply();showPlan();});}
         button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);button("Календарь тренировок",BLUE,()->showCalendar(0));button("Самочувствие и восстановление",PURPLE,this::showRecovery);button("Выбрать спорт",YELLOW,this::showSports);button("На главную",MUTED,this::showHome);
     }
-    private void showExercises(){showExerciseCategory("Все");}
-    private void showExerciseCategory(String category){
-        page=3;begin();heading("КАТАЛОГ УПРАЖНЕНИЙ","Турник • брусья • ноги • корпус • кардио");
-        button("Только упражнения с анимацией",category.equals("Анимации")?YELLOW:BLUE,()->showExerciseCategory("Анимации"));
-        for(String cat:new String[]{"Все","Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"})button(cat,cat.equals(category)?YELLOW:BLUE,()->showExerciseCategory(cat));
+    private void catalogToolbar(Runnable back){
+        catalogBack=back;
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),dp(3),dp(8),dp(3));bar.setBackgroundColor(0xff11162c);
+        TextView arrow=heroLabel("‹",32,YELLOW,false);arrow.setContentDescription("Назад");arrow.setBackground(shape(0xff1a2037,BLUE));bar.addView(arrow,new LinearLayout.LayoutParams(dp(54),dp(48)));arrow.setOnClickListener(v->onBackPressed());
+        TextView label=heroLabel("Назад",16,WHITE,false);bar.addView(label,new LinearLayout.LayoutParams(0,dp(48),1));label.setGravity(Gravity.CENTER_VERTICAL);label.setPadding(dp(12),0,0,0);label.setOnClickListener(v->onBackPressed());
+        TextView home=heroLabel("⌂",24,BLUE,false);home.setContentDescription("На главную");bar.addView(home,new LinearLayout.LayoutParams(dp(50),dp(48)));home.setOnClickListener(v->showHome());
+        shell.addView(bar,0,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private void showExercises(){showExerciseIndex(this::showHome);}
+    private void showExerciseIndex(Runnable parent){
+        page=3;begin();catalogToolbar(parent);heading("КАТАЛОГ УПРАЖНЕНИЙ","Выбери категорию — сразу откроются упражнения");
+        String[] categories={"Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"};
+        String[] photos={"pull","dip","push","squat","bridge","walk","run","skate"};
+        for(int i=0;i<categories.length;i++){final String cat=categories[i];final int count=categoryCount(cat);sportTile(cat,count+" • в каталоге","motion/"+photos[i]+".jpg",i%2==0?BLUE:PURPLE,()->showExerciseCategory(cat,()->showExerciseIndex(parent),0));}
+        button("Все упражнения",BLUE,()->showExerciseCategory("Все",()->showExerciseIndex(parent),0));
+        button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
+        navBar(1);
+    }
+    private boolean hasExerciseMotion(ExerciseMedia.Item item){return assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg");}
+    private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
+    private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
+    private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
+    private void showExerciseCategory(String category,Runnable parent,int scrollY){
+        page=3;begin();catalogToolbar(parent);heading(category.equals("Все")?"ВСЕ УПРАЖНЕНИЯ":category.equals("Анимации")?"АНИМАЦИИ":category.toUpperCase(new Locale("ru")),categoryCount(category)+" • упражнения и техника");
+        final ScrollView current=catalogScroll;
+        for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(!inCategory(item,category))continue;
+            inPanel(BLUE,()->{
+                text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
+                Runnable open=()->{int position=current.getScrollY();showExercise(item,()->showExerciseCategory(category,parent,position));};
+                if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);thumb.setContentDescription("Открыть упражнение: "+item.name);thumb.setOnClickListener(v->open.run());content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
+                button(hasExerciseMotion(item)?"▶ Анимация, техника и мышцы":"Техника и мышцы",PURPLE,open);
+            });
+        }
         if(category.equals("Турник")||category.equals("Брусья")||category.equals("Отжимания"))button("КРУГОВАЯ ТРЕНИРОВКА",YELLOW,()->prepareGuide(3));
-        for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(category.equals("Анимации")){if(!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg"))continue;}else if(!category.equals("Все")&&!category.equals(item.category))continue;inPanel(BLUE,()->{
-            text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
-            if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
-            button(assetExists("motion/"+item.id+".gif")?"▶ Анимация, техника и мышцы":"Техника и мышцы",PURPLE,()->showExercise(item));
-        });}
-        button("На главную",YELLOW,this::showHome);
+        if(scrollY>0)current.post(()->{if(catalogScroll==current)current.scrollTo(0,scrollY);});
+        button("К категориям",BLUE,this::showExercises);
     }
     private void muscleText(ExerciseMedia.Item item){
         if(item==null)return;inPanel(BLUE,()->{text("РАБОТАЮЩИЕ МЫШЦЫ",18,WHITE,true);text("● Основные: "+item.main,17,0xff36e386,true);text("● Вспомогательные: "+item.extra,16,YELLOW,false);text("Цветом выделены группы мышц, участвующие в упражнении. Это не измерение нагрузки.",13,MUTED,false);});
@@ -483,12 +513,13 @@ public class MainActivity extends Activity {
         if(player.hasSmooth()){button("Плавные / исходные кадры",BLUE,player::mode);text("Плавный режим использует промежуточные расчётные кадры. Для изучения точной позы переключись на исходные фазы.",13,MUTED,false);}
         else text("Учебные фазы движения. Можно остановить анимацию и рассмотреть кадр.",13,MUTED,false);
     }
-    private void showExercise(ExerciseMedia.Item item){
+    private void showExercise(ExerciseMedia.Item item){if(item==null){showExercises();return;}showExercise(item,()->showExerciseCategory(item.category));}
+    private void showExercise(ExerciseMedia.Item item,Runnable parent){
         if(item==null){showExercises();return;}
-        page=3;begin();heading(item.name,"Техника движения");addMotion(item,310);muscleText(item);
+        page=3;begin();catalogToolbar(parent);heading(item.name,"Техника движения");addMotion(item,310);muscleText(item);
         inPanel(BLUE,()->{text("✓ ПРАВИЛЬНО",20,0xff36e386,true);text(item.good,17,WHITE,false);});
         inPanel(0xffff515b,()->{text("✕ НЕПРАВИЛЬНО",20,0xffff8290,true);text(item.bad,17,WHITE,false);});
-        addRestControls();button("Готовые программы",YELLOW,this::showGuidePlans);button("Задать вопрос помощнику",PURPLE,()->showAssistantQuestion("Техника "+item.name));button("К каталогу",BLUE,()->showExerciseCategory(item.category));button("Все анимации",PURPLE,()->showExerciseCategory("Анимации"));if(session)button("К текущей тренировке",YELLOW,this::showTimer);button("На главную",MUTED,this::showHome);
+        addRestControls();button("Готовые программы",YELLOW,this::showGuidePlans);button("Задать вопрос помощнику",PURPLE,()->showAssistantQuestion("Техника "+item.name));button("К списку упражнений",BLUE,parent);button("Все анимации",PURPLE,()->showExerciseCategory("Анимации"));if(session)button("К текущей тренировке",YELLOW,this::showTimer);button("На главную",MUTED,this::showHome);
     }
     private class MuscleMap extends View{
         private final String group;private final Paint p=new Paint(3);
@@ -1265,5 +1296,19 @@ public class MainActivity extends Activity {
             }
         }
     }
-    @Override public void onBackPressed() { if(page==2) monitor.stopScan(); showHome(); }
+    @Override public void onBackPressed() { if(catalogBack!=null){Runnable back=catalogBack;catalogBack=null;back.run();return;}if(page==2) monitor.stopScan(); showHome(); }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev){
+        int action=ev.getActionMasked();
+        if(action==android.view.MotionEvent.ACTION_DOWN){swipeTracking=catalogBack!=null&&ev.getPointerCount()==1;swipeX=ev.getX();swipeY=ev.getY();swipeMaxY=0;swipeStarted=ev.getEventTime();}
+        else if(action==android.view.MotionEvent.ACTION_POINTER_DOWN||action==android.view.MotionEvent.ACTION_CANCEL){swipeTracking=false;}
+        else if(swipeTracking&&action==android.view.MotionEvent.ACTION_MOVE){swipeMaxY=Math.max(swipeMaxY,Math.abs(ev.getY()-swipeY));}
+        else if(swipeTracking&&action==android.view.MotionEvent.ACTION_UP){
+            swipeTracking=false;float density=getResources().getDisplayMetrics().density;
+            float dx=(ev.getX()-swipeX)/density,dy=Math.max(swipeMaxY,Math.abs(ev.getY()-swipeY))/density;
+            if(catalogBack!=null&&CatalogNavigation.isBackSwipe(dx,dy,ev.getEventTime()-swipeStarted)){
+                android.view.MotionEvent cancel=android.view.MotionEvent.obtain(ev);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();onBackPressed();return true;
+            }
+        }
+        return super.dispatchTouchEvent(ev);
+    }
 }
