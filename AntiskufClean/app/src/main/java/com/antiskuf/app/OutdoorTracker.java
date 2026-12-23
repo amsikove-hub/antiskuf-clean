@@ -11,7 +11,7 @@ import org.json.*;
 final class OutdoorTracker implements SensorEventListener,LocationListener {
  static final int REQUEST=92;
  static final class Pt {final double lat,lon;final boolean gap;Pt(double a,double b,boolean g){lat=a;lon=b;gap=g;}}
- private final Activity a;private final LocationManager lm;private final SensorManager sm;
+ private final Context a;private final LocationManager lm;private final SensorManager sm;
  private final Sensor detector,counter;private final ArrayList<Pt> pts=new ArrayList<>();
  private final ArrayDeque<Long> recent=new ArrayDeque<>();private final ArrayDeque<long[]> counterSamples=new ArrayDeque<>();
  private boolean active,gpsOn,stepOn,gap=true,gpsMeasured,stepMeasured,usingCounter;private Location last;
@@ -19,12 +19,12 @@ final class OutdoorTracker implements SensorEventListener,LocationListener {
  private boolean previewRequested,gnssOn;private Location previewFix;private int visibleSat,usedSat;private final int[] constellations=new int[8];
  private final GnssStatus.Callback satelliteCallback=new GnssStatus.Callback(){@Override public void onSatelliteStatusChanged(GnssStatus s){visibleSat=s.getSatelliteCount();usedSat=0;Arrays.fill(constellations,0);for(int i=0;i<visibleSat;i++){if(s.usedInFix(i)){usedSat++;int type=s.getConstellationType(i);if(type>=0&&type<constellations.length)constellations[type]++;}}}@Override public void onStopped(){visibleSat=0;usedSat=0;Arrays.fill(constellations,0);}};
  private final LapData laps=new LapData();private long anchorElapsed=0,anchorClock=0;private long steps=0,lastFix=0;private float accuracy=0;
- OutdoorTracker(Activity a){this.a=a;lm=(LocationManager)a.getSystemService(Context.LOCATION_SERVICE);sm=(SensorManager)a.getSystemService(Context.SENSOR_SERVICE);detector=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);counter=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);}
+ OutdoorTracker(Activity a){this.a=a.getApplicationContext();lm=(LocationManager)a.getSystemService(Context.LOCATION_SERVICE);sm=(SensorManager)a.getSystemService(Context.SENSOR_SERVICE);detector=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);counter=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);}
  boolean permitted(String p){return a.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
  boolean gpsEnabled(){try{return lm!=null&&lm.isProviderEnabled(LocationManager.GPS_PROVIDER);}catch(RuntimeException e){return false;}}
  boolean fixReady(){return gpsEnabled()&&previewFix!=null&&RunMetrics.fresh(SystemClock.elapsedRealtime(),previewFix.getElapsedRealtimeNanos()/1000000,10000)&&previewFix.hasAccuracy()&&previewFix.getAccuracy()<=25;}
  String accuracyText(){return fixReady()?"≈ "+Math.round(previewFix.getAccuracy())+" м":"—";}
- void requestPermissions(){ArrayList<String> p=new ArrayList<>();if(!permitted(Manifest.permission.ACCESS_FINE_LOCATION)){p.add(Manifest.permission.ACCESS_FINE_LOCATION);p.add(Manifest.permission.ACCESS_COARSE_LOCATION);}if(Build.VERSION.SDK_INT>=29&&!permitted(Manifest.permission.ACTIVITY_RECOGNITION))p.add(Manifest.permission.ACTIVITY_RECOGNITION);if(!p.isEmpty())a.requestPermissions(p.toArray(new String[0]),REQUEST);}
+ void requestPermissions(Activity activity){ArrayList<String> p=new ArrayList<>();if(!permitted(Manifest.permission.ACCESS_FINE_LOCATION)){p.add(Manifest.permission.ACCESS_FINE_LOCATION);p.add(Manifest.permission.ACCESS_COARSE_LOCATION);}if(Build.VERSION.SDK_INT>=29&&!permitted(Manifest.permission.ACTIVITY_RECOGNITION))p.add(Manifest.permission.ACTIVITY_RECOGNITION);if(!p.isEmpty())activity.requestPermissions(p.toArray(new String[0]),REQUEST);}
  void setPreview(boolean enabled){previewRequested=enabled;updateLocation();}
  private void updateLocation(){boolean want=(active||previewRequested)&&lm!=null&&permitted(Manifest.permission.ACCESS_FINE_LOCATION);if(want)try{want=lm.isProviderEnabled(LocationManager.GPS_PROVIDER);}catch(RuntimeException e){want=false;}if(want){if(!gpsOn)try{lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0,this,Looper.getMainLooper());gpsOn=true;}catch(RuntimeException ignored){}if(!gnssOn)try{gnssOn=lm.registerGnssStatusCallback(satelliteCallback,new Handler(Looper.getMainLooper()));}catch(RuntimeException ignored){}}else{if(gpsOn&&lm!=null)try{lm.removeUpdates(this);}catch(RuntimeException ignored){}if(gnssOn&&lm!=null)try{lm.unregisterGnssStatusCallback(satelliteCallback);}catch(RuntimeException ignored){}gpsOn=false;gnssOn=false;visibleSat=usedSat=0;Arrays.fill(constellations,0);}}
  void start(long elapsed){anchorElapsed=elapsed;anchorClock=SystemClock.elapsedRealtime();active=true;updateLocation();
