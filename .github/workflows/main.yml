@@ -42,6 +42,31 @@ jobs:
           name: ANTISKUF-031-test
           path: ANTISKUF-0.31-test.apk
 
+      - name: Build independent migration package
+        if: github.ref == 'refs/heads/release-031'
+        run: |
+          gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true -PseparateFinal=true
+          cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31.1-separate.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs ANTISKUF-0.31.1-separate.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31.1-separate.apk | grep "^package: name='com.antiskuf.app.personal.v0311'"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/release-031'
+        with:
+          name: ANTISKUF-0311-separate
+          path: ANTISKUF-0.31.1-separate.apk
+      - name: Collect public Android SDK signing tools for private media assembly
+        if: github.ref == 'refs/heads/release-031'
+        run: |
+          mkdir -p local-signing-tools
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" local-signing-tools/
+          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" local-signing-tools/
+          if [ -d "$ANDROID_HOME/build-tools/35.0.0/lib64" ]; then cp -r "$ANDROID_HOME/build-tools/35.0.0/lib64" local-signing-tools/; fi
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/release-031'
+        with:
+          name: Android-signing-tools
+          path: local-signing-tools/
+
   launch:
     needs: build
     if: github.ref == 'refs/heads/release-031'
