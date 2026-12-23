@@ -1250,7 +1250,19 @@ public class MainActivity extends Activity {
     }
     private void showBackup(){
         page=3;begin();heading("РЕЗЕРВНАЯ КОПИЯ","Перенос дневников и настроек на другой телефон");
-        text("Копия содержит тренировки, GPS-маршруты, питание, профиль, рекорды, самочувствие и настройки. Фотографии, встроенные в APK, уже находятся в приложении; выбранные вручную фотографии не копируются.",16,WHITE,false);
+        text("Перенос из прежнего АНТИСКУФА: не удаляй старое приложение. Сохрани в нём резервную копию и выбери её здесь. Затем скопируй встроенные фотографии и упражнения. Пользовательские фото, отсутствующие в копии, выбери заново.",16,WHITE,false);
+        button("ПЕРЕНЕСТИ ФОТО И АНИМАЦИИ ИЗ СТАРОЙ ВЕРСИИ",BLUE,()->{
+            final android.content.Context app=getApplicationContext();
+            final TextView status=text("Копирование медиатеки…",15,BLUE,true);
+            new Thread(()->{
+                String message;
+                try{int n=LegacyMedia.copyFromInstalled(app);message=n<0?"Медиатека уже сохранена":"Перенесено и проверено файлов: "+n;}
+                catch(Exception e){message="Перенос не завершён. Старое приложение не изменено. Проверь свободное место и наличие прежней версии.";}
+                final String result=message;
+                runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&status.isAttachedToWindow())status.setText(result);});
+            },"legacy-media-copy").start();
+        });
+        text("Старое приложение не удаляется. После переноса убедись, что дневник, настройки и фото доступны в новом.",14,YELLOW,true);
         text("Файл не зашифрован. Храни его в защищённом месте и не передавай посторонним. Сохранение и выбор файла выполняются средствами Android.",15,YELLOW,true);
         button("СОХРАНИТЬ РЕЗЕРВНУЮ КОПИЮ",YELLOW,()->{if(session){Toast.makeText(this,"Сначала заверши тренировку",Toast.LENGTH_SHORT).show();return;}Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"ANTISKUF-"+today()+".json");startActivityForResult(i,BACKUP_SAVE);});
         button("Восстановить из копии",BLUE,()->{if(session){Toast.makeText(this,"Сначала заверши тренировку",Toast.LENGTH_SHORT).show();return;}Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,BACKUP_LOAD);});
@@ -1268,10 +1280,10 @@ public class MainActivity extends Activity {
             JSONObject doc=new JSONObject(bytes.toString("UTF-8"));if(!"ANTISKUF-backup".equals(doc.optString("format"))||doc.optInt("version")!=1)throw new java.io.IOException();JSONObject data=doc.getJSONObject("data");if(data.length()==0||data.length()>30000)throw new java.io.IOException();
             java.util.HashMap<String,Object> validated=new java.util.HashMap<>();java.util.Iterator<String> it=data.keys();while(it.hasNext()){String key=it.next();Object v=data.get(key);if(BackupRules.kind(key)==0)continue;if(!BackupRules.accept(key,v))throw new java.io.IOException("type");if(v instanceof String&&(key.equals("history")||key.equals("vo2_history")||key.startsWith("meals_"))){JSONArray arr=new JSONArray((String)v);if(arr.length()>10000)throw new java.io.IOException("array");for(int j=0;j<arr.length();j++)if(arr.optJSONObject(j)==null)throw new java.io.IOException("entry");}validated.put(key,v);}
             if(validated.isEmpty())throw new java.io.IOException();
-            new AlertDialog.Builder(this).setTitle("Восстановить данные?").setMessage("Будут заменены текущие дневники и поддерживаемые настройки данными из копии от "+doc.optString("date","неизвестной даты")+". Лучше сначала сохрани текущую копию.").setNegativeButton("Отмена",null).setPositiveButton("Восстановить",(d,x)->{
-                if(session)return;SharedPreferences.Editor ed=prefs.edit();for(String key:prefs.getAll().keySet())if(BackupRules.kind(key)!=0)ed.remove(key);
+            new AlertDialog.Builder(this).setTitle("Восстановить данные?").setMessage("Будут восстановлены дневники и поддерживаемые настройки, присутствующие в копии от "+doc.optString("date","неизвестной даты")+". Лучше сначала сохрани текущую копию.").setNegativeButton("Отмена",null).setPositiveButton("Восстановить",(d,x)->{
+                if(session)return;SharedPreferences.Editor ed=prefs.edit();
                 for(java.util.Map.Entry<String,Object> row:validated.entrySet()){String key=row.getKey();Object v=row.getValue();switch(BackupRules.kind(key)){case 1:ed.putString(key,(String)v);break;case 2:ed.putInt(key,((Number)v).intValue());break;case 3:ed.putBoolean(key,(Boolean)v);break;case 4:ed.putLong(key,((Number)v).longValue());break;}}
-                if(ed.commit()){Toast.makeText(this,"Данные восстановлены",Toast.LENGTH_LONG).show();showHome();}else Toast.makeText(this,"Не удалось восстановить данные",Toast.LENGTH_LONG).show();
+                if(ed.commit()){Toast.makeText(this,"Данные восстановлены: "+validated.size()+" записей. Сверь дневник со старой версией.",Toast.LENGTH_LONG).show();showHome();}else Toast.makeText(this,"Не удалось восстановить данные",Toast.LENGTH_LONG).show();
             }).show();
         }catch(Exception e){Toast.makeText(this,"Копия повреждена или не поддерживается",Toast.LENGTH_LONG).show();}
     }
