@@ -21,7 +21,7 @@ final class RouteView extends View {
  private double py(double lat,int z){double r=Math.toRadians(Math.max(-85,Math.min(85,lat)));return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)*256;}
  private void label(Canvas c,String s,float y){p.setStyle(Paint.Style.FILL);p.setColor(0xffcbd6ee);p.setTextSize(Math.min(getWidth()/27f,15*getResources().getDisplayMetrics().scaledDensity));p.setTextAlign(Paint.Align.CENTER);c.drawText(s,getWidth()/2f,y,p);p.setTextAlign(Paint.Align.LEFT);}
  @Override protected void onDraw(Canvas c){super.onDraw(c);int w=getWidth(),h=getHeight();if(w<1||h<1)return;c.drawColor(0xff182638);
- if(pts.isEmpty()&&preview==null){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xff4c7291);c.drawCircle(w/2f,h*.34f,30,p);c.drawCircle(w/2f,h*.34f,16,p);p.setStyle(Paint.Style.FILL);p.setColor(0xff35caff);c.drawCircle(w/2f,h*.34f,5,p);label(c,"Ожидание координат GPS",h*.55f);label(c,"Включи геолокацию и начни тренировку",h*.67f);return;}
+ if(pts.isEmpty()&&preview==null){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xff4c7291);c.drawCircle(w/2f,h*.34f,30,p);c.drawCircle(w/2f,h*.34f,16,p);p.setStyle(Paint.Style.FILL);p.setColor(0xff35caff);c.drawCircle(w/2f,h*.34f,5,p);label(c,"Ожидание координат GPS",h*.55f);label(c,"Разреши точное местоположение",h*.67f);return;}
  List<OutdoorTracker.Pt> points=pts.isEmpty()?Collections.singletonList(preview):pts;
  double minLat=90,maxLat=-90,minLon=180,maxLon=-180;for(OutdoorTracker.Pt q:points){minLat=Math.min(minLat,q.lat);maxLat=Math.max(maxLat,q.lat);minLon=Math.min(minLon,q.lon);maxLon=Math.max(maxLon,q.lon);}
  int z=16;for(;z>3;z--)if(px(maxLon,z)-px(minLon,z)<w*.78&&py(minLat,z)-py(maxLat,z)<h*.78)break;z=Math.max(3,Math.min(19,z+zoomDelta));
