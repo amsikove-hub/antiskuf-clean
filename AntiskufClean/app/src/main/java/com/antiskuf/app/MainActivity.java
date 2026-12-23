@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
         if(homeNav||shell==null)return;homeNav=true;LinearLayout row=new LinearLayout(this);row.setPadding(dp(3),dp(4),dp(3),dp(4));row.setBackground(shape(0xff14182a,PURPLE));
         String[] names={"⌂\nГлавная","▥\nСпорт","▤\nПитание","♜\nМотивация","◉\nПрогресс"};
         Runnable[] actions={this::showHome,this::showSports,this::showNutrition,this::showMotivation,this::showHistory};
-        for(int i=0;i<names.length;i++){final int id=i;TextView v=new TextView(this);v.setText(names[i]);v.setTextSize(11);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setGravity(Gravity.CENTER);v.setTextColor(active==i?YELLOW:WHITE);v.setBackground(shape(0xff11182a,active==i?YELLOW:0xff344063));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(55),1);lp.setMargins(dp(2),0,dp(2),0);row.addView(v,lp);v.setOnClickListener(x->actions[id].run());}
+        for(int i=0;i<names.length;i++){final int id=i;TextView v=new TextView(this);v.setText(names[i]);v.setTextSize(11);v.setMaxLines(2);v.setIncludeFontPadding(false);v.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setGravity(Gravity.CENTER);v.setTextColor(active==i?YELLOW:WHITE);v.setBackground(shape(0xff11182a,active==i?YELLOW:0xff344063));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(55),1);lp.setMargins(dp(2),0,dp(2),0);row.addView(v,lp);v.setOnClickListener(x->actions[id].run());}
         shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
     private void compactRow(String[] labels,Runnable[] actions){
@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
         TextView title=heroLabel("♛ АНТИСКУФ",21,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
         TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(header,settings,dp(48),dp(48),Gravity.RIGHT,0,0,0,0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
         Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");
-        if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(false);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);int screenDp=(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density);content.addView(artwork,new LinearLayout.LayoutParams(-1,dp(Math.max(150,Math.min(300,screenDp-455)))));}
+        if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setPadding(dp(2),dp(2),dp(2),dp(2));artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
         button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
         String[] titles={"Тренировки","Мой план","Прогресс","Здоровье","Питание","Активности","Достижения","Техника","ИИ-тренер"};
         String[] subtitles={"Готовые комплексы","Календарь","Дневник","Пульс и сон","КБЖУ и меню","Бег, лыжи, вело","Рекорды и звания","Анимации","Советы и план"};
@@ -242,10 +242,10 @@ public class MainActivity extends Activity {
         LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(3),dp(3),dp(3),dp(3));cell.setMinimumHeight(dp(72));
         int tint=Color.rgb(13+Color.red(accent)/12,15+Color.green(accent)/12,32+Color.blue(accent)/10);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{tint,0xff0b1022});bg.setCornerRadius(dp(13));bg.setStroke(dp(2),accent);cell.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30ffffff),bg,null));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(78),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(cell,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(86),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(cell,lp);
         cell.addView(new HomeGlyph(icon,accent),new LinearLayout.LayoutParams(dp(25),dp(25)));
         TextView t=heroLabel(title,14,WHITE,false);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(-1,dp(19));tl.topMargin=dp(1);cell.addView(t,tl);
-        TextView sub=new TextView(this);sub.setText(subtitle);sub.setTextColor(0xffddd9ef);sub.setTextSize(11);sub.setGravity(Gravity.CENTER);sub.setMaxLines(2);sub.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(sub,new LinearLayout.LayoutParams(-1,dp(24)));
+        TextView sub=new TextView(this);sub.setText(subtitle);sub.setTextColor(0xffddd9ef);sub.setTextSize(11);sub.setGravity(Gravity.CENTER);sub.setMaxLines(2);sub.setIncludeFontPadding(false);sub.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(sub,new LinearLayout.LayoutParams(-1,dp(29)));
         cell.setContentDescription(title+". "+subtitle);cell.setFocusable(true);cell.setClickable(true);cell.setOnClickListener(v->action.run());
     }
     private class HomeGlyph extends View{
