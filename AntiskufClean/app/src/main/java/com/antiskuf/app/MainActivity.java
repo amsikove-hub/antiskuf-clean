@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     private PulseGraph graph;
     private static final int MAGENTA=0xffff4ddb;
     private static final String[] SPORTS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Фитнес","Бокс","Сноуборд","Восстановление"};
-    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45, PICK_BODY_PHOTO=46;
+    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45, PICK_BODY_PHOTO=46, PICK_DIARY_BEFORE=47, PICK_DIARY_AFTER=48;
     private Bitmap avatar;
     private OutdoorTracker outdoor;
     private TextView outdoorStats,outdoorStatus;
@@ -364,6 +364,7 @@ public class MainActivity extends Activity {
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         if(!question.trim().isEmpty())addAssistantAnswer(question);
         compactRow(new String[]{"Спорт-аналитика","Анализ фото"},new Runnable[]{()->showSportLab(false,7),this::showBodyCoach});
+        button("Фотодневник • до и после",BLUE,this::showPhotoDiary);
         compactRow(new String[]{"Карта мышц","Бег и лыжи"},new Runnable[]{this::showMuscleMap,this::showOutdoorCoach});
         text("БЫСТРЫЕ ВОПРОСЫ",18,BLUE,true);
         compactRow(new String[]{"Что сегодня?","Как отдыхать?"},new Runnable[]{()->showAssistantQuestion("Что сегодня тренировать?"),()->showAssistantQuestion("Сколько отдыхать?")});
@@ -372,6 +373,17 @@ public class MainActivity extends Activity {
         button("Персональный план",YELLOW,this::showCoach);button("Мой комплекс",BLUE,this::showCustomCircuit);button("Самочувствие",BLUE,this::showRecovery);button("На главную",MUTED,this::showHome);
     }
     private TextView bodyPhotoStatus;
+    private void showPhotoDiary(){
+        page=3;begin();catalogToolbar(this::showAssistant);heading("ФОТОДНЕВНИК","Сравнение • только на твоём телефоне");
+        text("Выбери два собственных снимка при одинаковом освещении, расстоянии и позе. Даты — даты добавления, не съёмки.",14,MUTED,false);
+        for(String key:new String[]{"diary_before","diary_after"}){boolean before=key.equals("diary_before");inPanel(before?BLUE:PURPLE,()->{
+            text((before?"ДО":"ПОСЛЕ")+" • "+prefs.getString(key+"_date","нет снимка"),18,YELLOW,true);
+            showPhoto(key);button("Выбрать снимок",BLUE,()->pickPhoto(before?PICK_DIARY_BEFORE:PICK_DIARY_AFTER));
+            if(prefs.contains(key))button("Убрать из дневника",MUTED,()->{prefs.edit().remove(key).remove(key+"_date").apply();showPhotoDiary();});
+        });}
+        text("Приложение хранит только ссылки на выбранные снимки. Удаление ссылки не удаляет оригинал из галереи. Фото не включены в обычную резервную копию.",13,MUTED,false);
+        button("К анализу фото",YELLOW,this::showBodyCoach);softenNewScreen();
+    }
     private void showBodyCoach(){
         page=3;begin();catalogToolbar(this::showAssistant);heading("АНАЛИЗ ФОТО","Положение тела • обработка на телефоне");
         text("Выбери фото взрослого человека в полный рост, стоящего прямо, на ровной поверхности. Лучше один человек в кадре, камера на уровне корпуса.",15,WHITE,false);
@@ -786,16 +798,24 @@ public class MainActivity extends Activity {
         final Paint p=new Paint(3);PulseGraph(){super(MainActivity.this);setContentDescription("График реальных показаний пульса");}
         @Override protected void onDraw(Canvas c){super.onDraw(c);float left=dp(30),right=getWidth()-dp(10),top=dp(12),bottom=getHeight()-dp(15);p.setTextSize(dp(10));p.setStrokeWidth(1);int min=40,max=200;for(Integer n:samples){min=Math.min(min,n);max=Math.max(max,n);}for(int i=0;i<=4;i++){float y=top+(bottom-top)*i/4;p.setColor(0xff444361);c.drawLine(left,y,right,y,p);p.setColor(MUTED);c.drawText(""+(max-(max-min)*i/4),0,y+dp(4),p);}if(samples.size()<2){p.setColor(MUTED);c.drawText("Ожидание данных датчика",left+dp(8),(top+bottom)/2,p);return;}Path path=new Path();for(int i=0;i<samples.size();i++){float x=left+(right-left)*i/(samples.size()-1),y=bottom-(bottom-top)*(samples.get(i)-min)/(max-min);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}p.setColor(BLUE);p.setStrokeWidth(dp(2));p.setStyle(Paint.Style.STROKE);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);}
     }
+    private boolean outdoorLarge=false;
     private void showRunDashboard(){
         page=3;begin();runDashboard=true;catalogToolbar(this::showSports);heading(skiFree()?"БЕГОВЫЕ ЛЫЖИ":"БЕГ","Свободная тренировка • GPS");if(skiFree()&&!session)compactRow(new String[]{"Классика","Конёк"},new Runnable[]{()->{sport="Лыжи • классика";skiCadence=0;showRunDashboard();},()->{sport="Лыжи • конёк";skiCadence=0;showRunDashboard();}});if(skiFree())text(sport,14,BLUE,true);
         timerState=text("",16,PURPLE,true);
-        clock=text(formatTime(elapsed()),30,YELLOW,true);clock.setGravity(Gravity.CENTER);
-        heart=text(monitor.pulseText(),22,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);
+        clock=text(formatTime(elapsed()),outdoorLarge?48:30,YELLOW,true);clock.setGravity(Gravity.CENTER);
+        heart=text(monitor.pulseText(),outdoorLarge?34:22,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);
         compactRow(new String[]{started!=0?"● Идёт":session?"▶ Продолжить":"▶ Старт","Ⅱ Пауза","■ Финиш"},new Runnable[]{this::startFreeRun,this::pauseFreeRun,this::confirmRunFinish});
+        if(outdoorLarge){addLargeOutdoorStats();button("К карте и всем показателям",BLUE,()->{outdoorLarge=false;showRunDashboard();});updateClock();syncOutdoor();return;}
+        button("УЛИЧНЫЙ РЕЖИМ • крупные цифры",YELLOW,()->{outdoorLarge=true;showRunDashboard();});
         addOutdoorPanel();
         compactRow(new String[]{"Часы и пульсометр","МПК / форма"},new Runnable[]{this::showHeart,this::showFitness});button(skiFree()?"Лыжные программы и техника":"Беговые программы и техника",PURPLE,skiFree()?this::showSkiPrograms:this::showRunningPrograms);text("Свободный бег и лыжи: фоновая запись при выключенном экране через службу Android. Не закрывай приложение принудительно. После уничтожения процесса требуется повторный старт.",12,MUTED,false);
         if(session)button("Сбросить без сохранения",MUTED,()->new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,x)->{started=0;accumulated=0;session=false;stopRunService();outdoor.reset();skiCadence=0;showRunDashboard();}).show());
         updateClock();syncOutdoor();
+    }
+    private void addLargeOutdoorStats(){
+        boolean ski=sport.startsWith("Лыжи");String[] names={"ДИСТАНЦИЯ",ski?"ЦИКЛЫ":"ШАГИ","СКОРОСТЬ","ТЕМП","СРЕДНИЙ ТЕМП",ski?"ЦИКЛЫ / МИН":"КАДЕНС"};
+        for(int r=0;r<3;r++){LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));for(int col=0;col<2;col++){int i=r*2+col;LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(4),dp(6),dp(4),dp(6));cell.setBackground(shape(0xff101b31,BLUE));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(cell,lp);TextView label=heroLabel(names[i],12,WHITE,false);cell.addView(label,new LinearLayout.LayoutParams(-1,dp(22)));TextView value=heroLabel("—",30,i==0?YELLOW:WHITE,false);value.setSingleLine(true);value.setAutoSizeTextTypeUniformWithConfiguration(12,30,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(value,new LinearLayout.LayoutParams(-1,dp(44)));outdoorValues[i]=value;}}
+        outdoorStatus=text(outdoor.status(),13,MUTED,false);if(ski)button("Ручной замер каденса",BLUE,this::measureSkiCadence);
     }
     private void openGpsSettings(){try{startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));}catch(Exception e){Toast.makeText(this,"Открой настройки геолокации телефона",Toast.LENGTH_SHORT).show();}}
     private boolean canStartGps(){if(!outdoor.permitted(android.Manifest.permission.ACCESS_FINE_LOCATION)){outdoor.requestPermissions(this);Toast.makeText(this,"Разреши точную геолокацию, затем нажми «Старт»",Toast.LENGTH_LONG).show();return false;}if(!outdoor.gpsEnabled()){new AlertDialog.Builder(this).setMessage("Для записи маршрута включи геолокацию.").setNegativeButton("Отмена",null).setPositiveButton("Настройки",(d,x)->openGpsSettings()).show();return false;}return true;}
@@ -1026,7 +1046,7 @@ public class MainActivity extends Activity {
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions(this);}}
     private void syncOutdoor(){
         if(outdoor==null)return;boolean active=(foreground||backgroundRun()&&RunService.armed())&&session&&started!=0&&isOutdoorSport();outdoor.setSkiing(sport.startsWith("Лыжи"));outdoor.setPreview(foreground&&runDashboard);if(active)outdoor.start(elapsed());else outdoor.stop();
-        if(foreground&&active&&!(backgroundRun()&&RunService.armed()))getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(foreground&&active&&(!(backgroundRun()&&RunService.armed())||(runDashboard&&runPlan<0&&outdoorLarge)))getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));String[] values=outdoorValues[0]!=null?outdoor.liveText(elapsed()).split("\\n"):new String[0];for(int i=0;i<Math.min(values.length,outdoorValues.length);i++){if(outdoorValues[i]!=null){int colon=values[i].indexOf(": ");outdoorValues[i].setText(colon>=0?values[i].substring(colon+2):values[i]);}}
         if(sport.startsWith("Лыжи")){if(outdoorValues[1]!=null)outdoorValues[1].setText("—");if(outdoorValues[5]!=null)outdoorValues[5].setText(skiCadence>0?skiCadence+" • вручную":"—");}if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());if(runSatellite!=null)runSatellite.setText(outdoor.satelliteText());if(runAltitude!=null)runAltitude.setText("Высота GPS: "+outdoor.altitudeText()+" • точность: "+outdoor.accuracyText());
         if(outdoorMap!=null){outdoorMap.setRoute(outdoor.points());if(outdoor.points().isEmpty())outdoorMap.setPreview(outdoor.preview());}
@@ -1157,6 +1177,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         if(request==PICK_BODY_PHOTO){analyzeBodyPhoto(data.getData());return;}
+        if(request==PICK_DIARY_BEFORE||request==PICK_DIARY_AFTER){String key=request==PICK_DIARY_BEFORE?"diary_before":"diary_after";try{getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);prefs.edit().putString(key,data.getData().toString()).putString(key+"_date",today()).apply();}catch(Exception e){Toast.makeText(this,"Не удалось получить доступ к фото",Toast.LENGTH_LONG).show();}showPhotoDiary();return;}
         if(request==PICK_PACK){importPack(data.getData());return;}
         if(request==BACKUP_SAVE){writeBackup(data.getData());return;}
         if(request==BACKUP_LOAD){readBackup(data.getData());return;}
