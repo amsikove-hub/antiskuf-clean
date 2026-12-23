@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: ANTISKUF-031-test
@@ -30,13 +31,14 @@ jobs:
           adb shell input keyevent 82
           adb logcat -c
           adb install ANTISKUF-0.31-test.apk
-          adb shell am start -W -n com.antiskuf.app.personal.v031media/com.antiskuf.app.MainActivity
+          adb shell am start -W -n com.antiskuf.app.personal.v031auto/com.antiskuf.app.MainActivity
           sleep 8
-          adb shell pidof com.antiskuf.app.personal.v031media
-          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031media'
+          adb shell pidof com.antiskuf.app.personal.v031auto
+          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031auto'
           adb exec-out screencap -p > home.png
+          bash tools/check_installed_transfer.sh
           adb logcat -d -b crash > crash.log
-          if grep -F 'Process: com.antiskuf.app.personal.v031media' crash.log; then cat crash.log; exit 1; fi
+          if grep -F 'Process: com.antiskuf.app.personal.v031auto' crash.log; then cat crash.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

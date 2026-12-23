@@ -125,6 +125,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         mediaStatus=LegacyMedia.connect(this);
+        autoTransfer();
         if (state != null) {
             accumulated = state.getLong("accumulated",0);
             started = state.getLong("started",0);
@@ -228,7 +229,7 @@ public class MainActivity extends Activity {
         TextView menu=heroLabel("☰",24,WHITE,false);heroPlace(header,menu,dp(48),dp(48),Gravity.LEFT,0,0,0,0);menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
         TextView title=heroLabel("♛ АНТИСКУФ",21,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
         TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(header,settings,dp(48),dp(48),Gravity.RIGHT,0,0,0,0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
-        Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");
+        Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");if(approved==null)approved=assetBitmap("personal/cover.jpg");
         if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setPadding(dp(2),dp(2),dp(2),dp(2));artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
         button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
         String[] titles={"Тренировки","Мой план","Прогресс","Здоровье","Питание","Активности","Достижения","Техника","ИИ-тренер"};
@@ -401,6 +402,44 @@ public class MainActivity extends Activity {
         });
     }
     private String mediaStatus;
+    private TextView mediaSummary;
+    private static final int SAVE_ORIGINAL=3103;
+    private void autoTransfer(){
+        android.content.Context app=getApplicationContext();
+        if(!LegacyMedia.canCopy(app))return;
+        mediaStatus+=" • сохраняю на телефоне…";
+        new Thread(()->{
+            String result;
+            try{
+                int count=LegacyMedia.copyFromInstalled(app);
+                if(count<0)return;
+                result=LegacyMedia.connect(app);
+            }catch(Exception e){
+                result="Не удалось сохранить копию. Проверь свободное место и повтори перенос в разделе «Резервное копирование».";
+            }
+            String message=result;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing())return;
+                mediaStatus=message;
+                if(mediaSummary!=null && mediaSummary.isAttachedToWindow())mediaSummary.setText(message);
+                if(foreground)Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        },"auto-transfer").start();
+    }
+    private void saveOriginal(Uri destination){
+        android.content.Context app=getApplicationContext();
+        new Thread(()->{
+            String status;
+            try{
+                InstalledVersion.save(app,destination);
+                status="APK 0.30.3 сохранён и проверен.";
+            }catch(Exception e){
+                status="Копию не удалось проверить. Выбери папку на телефоне и проверь свободное место.";
+            }
+            String message=status;
+            runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())Toast.makeText(this,message,Toast.LENGTH_LONG).show();});
+        },"save-original").start();
+    }
     private static final int ASK_BY_VOICE=3101;
     private StringBuilder assistantSpeech;
     private String onlineEndpoint="",onlineToken="";
@@ -1398,7 +1437,16 @@ public class MainActivity extends Activity {
     private void changeWater(int amount){String k="water_"+today();prefs.edit().putInt(k,Math.min(30000,prefs.getInt(k,0)+amount)).apply();showWaterWeight();}
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
-        text(mediaStatus,14,MUTED,false);
+        mediaSummary=text(mediaStatus,15,WHITE,false);
+        if(InstalledVersion.canSave(this)){
+            button("Сохранить APK 0.30.3",YELLOW,()->{
+                Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+                save.setType("application/vnd.android.package-archive");
+                save.putExtra(Intent.EXTRA_TITLE,"ANTISKUF-0.30.3.apk");
+                startActivityForResult(save,SAVE_ORIGINAL);
+            });
+            text("В APK могут быть личные фотографии. Сохрани его в закрытой папке. История тренировок сохраняется отдельно.",14,MUTED,false);
+        }
         mediaButtons();
         button("Проверить медиатеку упражнений",BLUE,()->{
             new Thread(()->{
@@ -1438,6 +1486,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==SAVE_ORIGINAL){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null)saveOriginal(data.getData());
+            return;
+        }
         if(request==3102){
             if(result==RESULT_OK&&data!=null&&data.getData()!=null)importMedia(data.getData());
             return;

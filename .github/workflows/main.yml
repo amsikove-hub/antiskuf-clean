@@ -38,7 +38,7 @@ jobs:
           gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
           cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31-test.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify ANTISKUF-0.31-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031media'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031auto'"
       - uses: actions/upload-artifact@v4
         with:
           name: ANTISKUF-031-test

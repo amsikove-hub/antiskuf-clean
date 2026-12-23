@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <queries><package android:name="com.antiskuf.app.personal"/><package android:name="com.antiskuf.app.personal.migration"/><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
+    <queries><package android:name="com.antiskuf.app.personal.v031"/><package android:name="com.antiskuf.app.personal.v0311"/><package android:name="com.antiskuf.app.personal.v031media"/><package android:name="com.antiskuf.app.personal"/><package android:name="com.antiskuf.app.personal.migration"/><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
     <application android:allowBackup="false" android:label="${appLabel}" android:icon="@drawable/logo" android:theme="@style/AppTheme" android:supportsRtl="true">
         <service android:name=".RunService" android:exported="false" android:foregroundServiceType="location" />
         <activity android:name=".LiveCoachActivity" android:exported="false" android:screenOrientation="portrait" />
