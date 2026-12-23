@@ -25,7 +25,7 @@ public class FunctionalCheck extends Instrumentation {
         current=name;
         try{
             Class<?>[] types=new Class<?>[args.length];
-            for(int i=0;i<args.length;i++)types[i]=args[i] instanceof Integer?int.class:args[i] instanceof Boolean?boolean.class:args[i].getClass();
+            for(int i=0;i<args.length;i++)types[i]=args[i] instanceof Integer?int.class:args[i] instanceof Boolean?boolean.class:args[i] instanceof android.net.Uri?android.net.Uri.class:args[i].getClass();
             Method method=MainActivity.class.getDeclaredMethod(name,types);
             method.setAccessible(true);
             return method.invoke(activity,args);
@@ -33,6 +33,7 @@ public class FunctionalCheck extends Instrumentation {
     }
     private View find(View v,String label){
         if(label==null&&v instanceof CoachView)return v;
+        if("tile".equals(label)&&v instanceof MotionTile&&((MotionTile)v).isRunning())return v;
         if(label!=null&&v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return v;
         if(v instanceof ViewGroup){
             ViewGroup group=(ViewGroup)v;
@@ -75,7 +76,7 @@ public class FunctionalCheck extends Instrumentation {
         Bitmap b=frame();
         check(a!=null&&b!=null&&!a.sameAs(b),"3D static "+name);
         a.recycle();b.recycle();
-        ui(()->{click("Пауза");click("1×");click("›");click("Ракурс");});
+        ui(()->{click("Ⅱ 3D");click("1×");click("›");click("Ракурс");});
         SystemClock.sleep(250);
         if(name.equals("Подтягивания")){
             screenshot("exercise");
@@ -85,12 +86,77 @@ public class FunctionalCheck extends Instrumentation {
             frame().recycle();
         }
     }
+    private void location(OutdoorTracker tracker,double lat,float accuracy,long age){
+        ui(()->{
+            android.location.Location l=new android.location.Location("gps");
+            l.setLatitude(lat);l.setLongitude(37.1);
+            l.setAccuracy(accuracy);
+            l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos()-age*1000000);
+            tracker.onLocationChanged(l);
+        });
+    }
+    private void gps()throws Exception{
+        current="gps";
+        OutdoorTracker tracker=new OutdoorTracker(activity);
+        ui(()->tracker.start(0));
+        location(tracker,55,5,0);
+        SystemClock.sleep(410);
+        location(tracker,55.00005,5,0);
+        location(tracker,55.01005,5,0);
+        location(tracker,55.00010,55,0);
+        location(tracker,55.00010,5,20000);
+        location(tracker,55.00010,5,312);
+        SystemClock.sleep(410);
+        location(tracker,55.00010,5,0);
+        ui(tracker::stop);
+        location(tracker,55.1,5,0);
+        ui(()->tracker.start(1000));
+        SystemClock.sleep(30);
+        location(tracker,55.00018,5,0);
+        ui(tracker::stop);
+        JSONObject data=tracker.snapshot(1500);
+        java.util.List<OutdoorTracker.Pt> samples=OutdoorTracker.readPoints(data.optJSONArray("route"));
+        check(data.optDouble("meters")>10&&data.optDouble("meters")<12&&samples.size()==4&&samples.get(3).gap,"GPS distance, pause and filtering "+data);
+        screen("showSavedRoute",new JSONObject().put("outdoor",data).put("sport","Бег"));
+        ui(()->{click("+");click("−");click("Весь маршрут");});
+        SystemClock.sleep(350);screenshot("route");
+        ui(()->{
+            HeartMonitor monitor=new HeartMonitor(activity,()->{});
+            monitor.afterPermission();
+            check(!monitor.hasPulse()&&!monitor.hasConnection(),"BLE permission denied");
+            monitor.close();
+        });
+    }
+    private void save(String button,int expected)throws Exception{
+        ui(()->click(button));
+        android.net.Uri uri=android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        for(int i=0;i<60;i++){
+            SystemClock.sleep(200);
+            try(android.database.Cursor c=activity.getContentResolver().query(uri,new String[]{"_id"},
+                    "_display_name LIKE ? AND is_pending=0",new String[]{"ANTISKUF-%.png"},null)){
+                if(c==null||c.getCount()<expected)continue;
+                while(c.moveToNext()){
+                    try(InputStream in=activity.getContentResolver().openInputStream(ContentUris.withAppendedId(uri,c.getLong(0)))){
+                        BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+                        BitmapFactory.decodeStream(in,null,o);
+                        check(o.outWidth==1080&&o.outHeight==1920,"PNG dimensions");
+                    }
+                }
+                return;
+            }
+        }
+        throw new AssertionError("PNG export "+button);
+    }
     @Override public void onCreate(Bundle args){super.onCreate(args);start();}
     @Override public void onStart(){
         Bundle out=new Bundle();
         try{
             activity=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             SystemClock.sleep(800);
+            screen("showSplash");
+            ui(()->check(find(null)==null&&find("tile")==null&&find("Войти в АНТИСКУФ")!=null,"static cover"));
+            screen("showHome");
+            ui(()->check(find(null)==null&&find("tile")==null,"static home"));
             for(String name:new String[]{"Подтягивания","Брусья","Отжимания","Приседания","Бег","Коньковый ход","Жим гантелей лёжа"})motion(name);
             String[] sections={"showHome","showHomeExtras","showSports","showGuidePlans","showPlan","showCoach","showRecovery","showHistory","showRecords","showConsistencyChallenges","showExerciseProgress","showExercises","showMuscleMap","showHealthHub","showFitness","showHeart","showNutrition","showNutritionProfile","showPersonalMenu","showShopping","showFoodCatalog","showWaterWeight","showHabits","showMotivation","showAssistant","showBodyCoach","showPhotoDiary","showOutdoorCoach","showCustomCircuit","showBackup","showSettings","showRestPage","showRunningPrograms","showSkiPrograms","showSkiBeginner"};
             for(String n:sections)screen(n);
@@ -99,26 +165,43 @@ public class FunctionalCheck extends Instrumentation {
             screen("showGymFitness",true,0);screen("showGymFitness",false,0);screen("showCalendar",0);
             screen("showAssistantQuestion","Как делать отжимания?");
             screen("showExerciseCategory","Анимации");
+            SystemClock.sleep(950);
+            ui(()->check(find("tile")!=null,"no playing preview"));
+            screenshot("catalogue");
             screen("showWaterWeight");
             ui(()->{click("+ 250 мл");check(find("Выпито воды: 250 мл")!=null,"water");});
             screen("showCustomCircuit");
             ui(()->{click("СОХРАНИТЬ КОМПЛЕКС");check(activity.getSharedPreferences("settings",0).contains("custom_circuit"),"custom");});
+            screen("showAssistantQuestion","Давит в груди");
+            screen("showRecipes","Все");
+            for(int i=0;i<9;i++)screen("showMuscleResults",i,0);
+            for(int i=0;i<7;i++)screen("showWeekMenu",i);
+            for(int i=0;i<12;i++)screen("showCalendar",i);
             screen("showTimer");
             ui(()->click("Старт / продолжить"));
             SystemClock.sleep(1100);
             ui(()->{
-                click("Пауза");check((long)call("elapsed")>=1000,"timer");
+                click("Пауза");check((long)call("elapsed")>=1000&&find("Ⅱ ПАУЗА")!=null,"timer");
                 click("Старт / продолжить");click("Завершить тренировку");
                 check(((JSONArray)call("history")).length()==1,"history");
             });
-            ui(()->call("startCircuit",3,new int[]{3,4,5},1,30,60));
+            ui(()->call("startCircuit",9,new int[]{3,4,5},1,30,60));
             for(int i=0;i<3;i++){
                 ui(()->{click("Начать подход");click("Подход выполнен");});
                 if(i!=2)ui(()->click("Пропустить отдых"));
             }
             ui(()->check(((JSONArray)call("history")).length()==2,"guided workout"));
+            save("Сохранить итог в галерею",1);
+            screen("showMotivation");
+            save("Сохранить мотивацию в галерею",2);
+            save("Сохранить цитату в галерею",3);
             screen("showHistory");screenshot("history");
-            out.putString("stream","CHECK_PASSED "+screens+" screen openings; 7 changing 3D textures; player controls, photo mode, water, circuit, timer and diary\n");
+            File backup=new File(activity.getCacheDir(),"test.json");
+            ui(()->call("writeBackup",android.net.Uri.fromFile(backup)));
+            JSONObject saved=new JSONObject(new String(java.nio.file.Files.readAllBytes(backup.toPath()),"UTF-8")).getJSONObject("data");
+            check(new JSONArray(saved.getString("history")).length()==2&&saved.has("custom_circuit"),"backup");
+            gps();
+            out.putString("stream","CHECK_PASSED "+screens+" screen openings; 7 changing 3D textures; player controls, photo mode, water, circuit, timer, diary, backup, 3 PNG exports, GPS filtering, map, BLE denial, static cover, animated tiles\n");
             finish(Activity.RESULT_OK,out);
         }catch(Throwable failure){
             String detail=current+" "+android.util.Log.getStackTraceString(failure);

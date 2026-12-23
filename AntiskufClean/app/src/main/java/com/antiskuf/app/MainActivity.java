@@ -168,6 +168,10 @@ public class MainActivity extends Activity {
         shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07132d,0xff060914,0xff250a36}));Bitmap lightning=assetBitmap("personal/lightning.jpg");if(lightning!=null)shell.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(),lightning));homeNav=false;
         ScrollView scroll=new ScrollView(this);catalogScroll=scroll;scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(10),dp(8),dp(10),dp(12));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(shell);
+        if(page!=0&&page!=5&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+            content.setTranslationY(dp(8));
+            content.animate().translationY(0).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
     }
     private TextView text(String label, int size, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(label); t.setTextSize(size); t.setTextColor(color);
@@ -223,13 +227,20 @@ public class MainActivity extends Activity {
     private void homeTechnique(String title,String id,String category,int accent){
         sportTile(title,"Техника • мышцы • ошибки","motion/"+id+".jpg",accent,()->{ExerciseMedia.Item item=ExerciseMedia.find(title);if(item!=null)showExercise(item);else showExerciseCategory(category);});
     }
+    private Bitmap heroImage(){
+        Bitmap still=assetBitmap("personal/approved_hero.jpg");
+        if(still==null)still=assetBitmap("personal/pointing.jpg");
+        if(still==null)still=assetBitmap("personal/cover.jpg");
+        if(still==null)still=localBitmap("cover.jpg");
+        return still;
+    }
     private void showHome(){
         page=0;begin();
         FrameLayout header=new FrameLayout(this);content.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
         TextView menu=heroLabel("☰",24,WHITE,false);heroPlace(header,menu,dp(48),dp(48),Gravity.LEFT,0,0,0,0);menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
         TextView title=heroLabel("♛ АНТИСКУФ",21,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
         TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(header,settings,dp(48),dp(48),Gravity.RIGHT,0,0,0,0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
-        Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");if(approved==null)approved=assetBitmap("personal/cover.jpg");
+        Bitmap approved=heroImage();
         if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setPadding(dp(2),dp(2),dp(2),dp(2));artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
         button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
         String[] titles={"Тренировки","Мой план","Прогресс","Здоровье","Питание","Активности","Достижения","Техника","ИИ-тренер"};
@@ -276,16 +287,25 @@ public class MainActivity extends Activity {
     }
     private void showApprovedPoster(){
         page=3;begin();heading("АНТИСКУФ","Фирменная иллюстрация • пример оформления и показателей");
-        Bitmap art=assetBitmap("personal/approved_poster.png");if(art!=null){ImageView v=new ImageView(this);v.setImageBitmap(art);v.setAdjustViewBounds(true);v.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(v,new LinearLayout.LayoutParams(-1,-2));}
+        Bitmap art=assetBitmap("personal/approved_poster.png");if(art!=null){button("Сохранить оригинал плаката",BLUE,()->exportCard(art,false));ImageView v=new ImageView(this);v.setImageBitmap(art);v.setAdjustViewBounds(true);v.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(v,new LinearLayout.LayoutParams(-1,-2));}
         button("На главную",YELLOW,this::showHome);
     }
     private void showRestPage(){page=3;begin();heading("ОТДЫХ","Таймер для любой тренировки");addRestControls();button("На главную",YELLOW,this::showHome);}
+    private void preview(ExerciseMedia.Item item,int height,Runnable open){
+        if(item==null)return;
+        MotionTile tile=new MotionTile(this,item.id);
+        tile.setContentDescription("Техника движения • "+item.name);
+        tile.setOnClickListener(v->open.run());
+        content.addView(tile,new LinearLayout.LayoutParams(-1,dp(height)));
+    }
     private void sportTile(String title,String sub,String asset,int accent,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(4),dp(4),dp(4));row.setBackground(shape(0xff14192d,accent));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(76));lp.setMargins(0,dp(4),0,dp(4));content.addView(row,lp);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         TextView t=new TextView(this);t.setText(title);t.setTextSize(19);t.setTextColor(WHITE);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);labels.addView(t);
         TextView st=new TextView(this);st.setText(sub);st.setTextColor(MUTED);st.setTextSize(12);labels.addView(st);
-        Bitmap b=assetBitmap(asset);if(b!=null){ImageView v=new ImageView(this);v.setImageBitmap(b);v.setScaleType(ImageView.ScaleType.CENTER_CROP);v.setBackground(shape(SURFACE,accent));v.setClipToOutline(true);row.addView(v,new LinearLayout.LayoutParams(dp(114),dp(64)));}
+        MotionTile tile=new MotionTile(this,asset.substring(7,asset.length()-4));
+        tile.setClipToOutline(true);
+        row.addView(tile,new LinearLayout.LayoutParams(dp(84),dp(68)));
         row.setContentDescription(title+", "+sub);row.setOnClickListener(v->action.run());
     }
     private void showSports(){page=3;begin();heading("ТРЕНИРОВКИ","Твой спорт • твой ритм");button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);
@@ -299,7 +319,7 @@ public class MainActivity extends Activity {
         sportTile("Бокс","Бой с тенью","motion/box.jpg",BLUE,()->showSport("Бокс"));
         sportTile("Сноуборд","Равновесие","motion/snow.jpg",MAGENTA,()->showSport("Сноуборд"));
         compactRow(new String[]{"ЗАЛ • Full body","ФИТНЕС 40+"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
-        sportTile("Фитнес","Свободная тренировка","motion/push.jpg",BLUE,()->showSport("Фитнес"));
+        sportTile("Фитнес","Свободная тренировка","motion/fitness.jpg",BLUE,()->showSport("Фитнес"));
         sportTile("Восстановление","Лёгкое движение","motion/recovery.jpg",PURPLE,()->showSport("Восстановление"));
         button("КРУГОВОЙ ВОРКАУТ • турник + брусья",YELLOW,()->prepareGuide(3));
         compactRow(new String[]{"Свободная тренировка","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
@@ -645,7 +665,7 @@ public class MainActivity extends Activity {
         ArrayList<ExerciseMedia.Item> found=new ArrayList<>();for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(muscleMatches(item,group))found.add(item);
         int pages=Math.max(1,(found.size()+3)/4),current=Math.max(0,Math.min(pages-1,requested));
         text(found.size()+" упражнений • "+(current+1)+" / "+pages,15,BLUE,true);
-        for(int i=current*4;i<Math.min(found.size(),current*4+4);i++){ExerciseMedia.Item item=found.get(i);inPanel(BLUE,()->{text(item.name,18,WHITE,true);text(item.main,13,MUTED,false);button("Техника и мышцы",PURPLE,()->showExercise(item,()->showMuscleResults(group,current)));});}
+        for(int i=current*4;i<Math.min(found.size(),current*4+4);i++){ExerciseMedia.Item item=found.get(i);inPanel(BLUE,()->{text(item.name,18,WHITE,true);text(item.main,13,MUTED,false);preview(item,132,()->showExercise(item,()->showMuscleResults(group,current)));button("Техника и мышцы",PURPLE,()->showExercise(item,()->showMuscleResults(group,current)));});}
         if(current>0||current+1<pages)compactRow(new String[]{"‹ Назад","Далее ›"},new Runnable[]{()->showMuscleResults(group,current-1),()->showMuscleResults(group,current+1)});
         button("Все группы мышц",BLUE,this::showMuscleMap);softenNewScreen();
     }
@@ -716,7 +736,7 @@ public class MainActivity extends Activity {
             if(intent==AssistantLogic.URGENT){answerText("Прекрати нагрузку. При сильной боли в груди, обмороке, выраженной одышке или внезапных неврологических симптомах нужна экстренная помощь. Помощник не может оценить причину или безопасность тренировки.",17,0xffff8290,true);button("Самочувствие",BLUE,this::showRecovery);return;}
             if(intent==AssistantLogic.PAIN){answerText("Не выполняй движение через боль или недомогание. При сохраняющейся или необычной боли обратись к врачу; по переписке нельзя определить причину или подобрать лечение.",17,WHITE,false);button("Самочувствие",BLUE,this::showRecovery);return;}
             if(intent==AssistantLogic.MEDICAL){answerText("Этот помощник не интерпретирует анализы, лекарства, давление или диагнозы и не назначает лечение. Обсуди такие вопросы с врачом.",17,WHITE,false);return;}
-            if(item!=null&&(intent==AssistantLogic.TECHNIQUE||intent==AssistantLogic.UNKNOWN)){answerText(item.name,22,WHITE,true);answerText("Техника: "+item.good,17,WHITE,false);answerText("Ошибки: "+item.bad,16,0xffff8290,false);answerText("Основные мышцы: "+item.main,15,BLUE,true);button("Открыть упражнение",YELLOW,()->showExercise(item));return;}
+            if(item!=null&&(intent==AssistantLogic.TECHNIQUE||intent==AssistantLogic.UNKNOWN)){answerText(item.name,22,WHITE,true);preview(item,164,()->showExercise(item));answerText("Техника: "+item.good,17,WHITE,false);answerText("Ошибки: "+item.bad,16,0xffff8290,false);answerText("Основные мышцы: "+item.main,15,BLUE,true);button("Открыть упражнение",YELLOW,()->showExercise(item));return;}
             if(intent==AssistantLogic.PLAN){int state=recoveryState();if(session){answerText("У тебя уже есть активная тренировка. Сначала заверши её или вернись к текущему занятию.",17,WHITE,false);button("Продолжить тренировку",YELLOW,this::showTimer);return;}if(state==2){answerText("Сегодня силовую тренировку лучше отложить. Сначала оцени симптомы и самочувствие.",17,0xffff8290,true);button("Самочувствие",BLUE,this::showRecovery);return;}answerText(state<0?"Начни с отметки самочувствия.":state==1?"Выбери облегчённую нагрузку.":"Подберём посильный комплекс по месту, времени и известным результатам.",17,WHITE,false);button("Подобрать занятие",YELLOW,this::showCoach);button("Календарь",BLUE,()->showCalendar(0));return;}
             if(intent==AssistantLogic.REST){answerText("Ориентир между посильными силовыми подходами — 60–120 секунд, при необходимости дольше. Не спеши начинать следующий подход, если дыхание не восстановилось.",17,WHITE,false);if(guidedPlan>=0&&guidedRest)answerText("Текущий отдых: "+formatTime(Math.max(0,restUntil-SystemClock.elapsedRealtime()))+".",18,YELLOW,true);if(session)button("К текущей тренировке",BLUE,this::showTimer);else button("Таймер отдыха",BLUE,this::showRestPage);return;}
             if(intent==AssistantLogic.PROGRESS){JSONArray h=history();long now=System.currentTimeMillis(),total=0;int count=0;JSONObject latest=null;for(int i=0;i<h.length();i++){JSONObject j=h.optJSONObject(i);if(j==null)continue;if(latest==null)latest=j;long age=now-j.optLong("date",0);if(age>=0&&age<7L*86400000){count++;total+=Math.max(0,j.optLong("duration",0));}}answerText("За последние 7 дней: "+count+" сохранённых занятий • "+formatTime(total),18,YELLOW,true);if(latest!=null){answerText("Последняя тренировка: "+latest.optString("sport")+" • "+formatTime(latest.optLong("duration")),17,WHITE,false);if(latest.optInt("effort")==3)answerText("Последняя нагрузка отмечена как тяжёлая. Не увеличивай её автоматически.",15,MUTED,false);}else answerText("Пока нет сохранённых результатов.",16,WHITE,false);button("Рекорды и звания",YELLOW,this::showRecords);button("Дневник",BLUE,this::showHistory);return;}
@@ -794,7 +814,7 @@ public class MainActivity extends Activity {
         int rest=CoachData.rest(goal,reduce?1:state),rounds=reduce?1:CoachData.effortRounds(CoachData.rounds(time,state,targets.length,rest),lastEffort);
         text(guideNames[id],23,YELLOW,true);text("Кругов: "+rounds+" • отдых "+rest+" с • между кругами 180 с",16,BLUE,true);
         int estimate=(CoachData.estimatedSeconds(targets.length,rounds,rest)+59)/60;text("Ориентировочно "+estimate+" мин с разминкой и заминкой. Фактическое время зависит от темпа. Если времени мало, сократи число упражнений, а не разминку или отдых.",14,MUTED,false);
-        for(int i=0;i<targets.length;i++){final String name=guidePlans[id][i];final ExerciseMedia.Item item=ExerciseMedia.find(name);final int count=targets[i];inPanel(BLUE,()->{text(name+" — "+count+" повт.",17,WHITE,true);if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(130)));}if(item!=null)button("Техника упражнения",BLUE,()->showExercise(item));});}
+        for(int i=0;i<targets.length;i++){final String name=guidePlans[id][i];final ExerciseMedia.Item item=ExerciseMedia.find(name);final int count=targets[i];inPanel(BLUE,()->{text(name+" — "+count+" повт.",17,WHITE,true);preview(item,140,()->showExercise(item));if(item!=null)button("Техника упражнения",BLUE,()->showExercise(item));});}
         text("Оставляй 2–3 повторения в запасе. При дискомфорте замени или пропусти упражнение. Повышение нагрузки — только после твоего подтверждения.",15,MUTED,false);
         button("ОТКРЫТЬ ГОТОВЫЙ КОМПЛЕКС",YELLOW,()->prepareCircuit(id,targets,rounds,rest));
         button("Изменить данные",BLUE,this::showCoach);button("На главную",MUTED,this::showHome);
@@ -895,7 +915,7 @@ public class MainActivity extends Activity {
             inPanel(BLUE,()->{
                 text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
                 Runnable open=()->{int position=current.getScrollY();showExercise(item,()->showExerciseCategory(category,parent,position));};
-                if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);thumb.setContentDescription("Открыть упражнение: "+item.name);thumb.setOnClickListener(v->open.run());content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
+                preview(item,180,open);
                 button("▶ 3D • "+item.name,PURPLE,open);
             });
         }
@@ -929,7 +949,11 @@ public class MainActivity extends Activity {
             bar.setMax(1000);
             CoachView model=new CoachView(this,item.id,bar,()->{
                 if(!box.isAttachedToWindow())return;
-                if(available)showPlayer(box,item,height,true,true);
+                if(Build.VERSION.SDK_INT>=28){
+                    box.removeAllViews();
+                    box.addView(new MotionTile(this,item.id),new LinearLayout.LayoutParams(-1,dp(height)));
+                    if(available){Button back=new Button(this);back.setText("Фото");back.setOnClickListener(v->showPlayer(box,item,height,true,true));box.addView(back);}
+                }else if(available)showPlayer(box,item,height,true,true);
                 else{
                     box.removeAllViews();
                     TextView warning=heroLabel("3D недоступно на этом устройстве. Ниже — разбор техники.",16,WHITE,false);
@@ -942,7 +966,7 @@ public class MainActivity extends Activity {
             box.addView(bar,new LinearLayout.LayoutParams(-1,dp(36)));
             LinearLayout row=new LinearLayout(this);
             box.addView(row,new LinearLayout.LayoutParams(-1,-2));
-            TextView play=playerButton(row,"Пауза",YELLOW,1.44f);
+            TextView play=playerButton(row,"Ⅱ 3D",YELLOW,1.44f);
             TextView speed=playerButton(row,"1×",BLUE,.95f);
             TextView back=playerButton(row,"‹",WHITE,.76f);
             TextView next=playerButton(row,"›",WHITE,.76f);
@@ -950,8 +974,9 @@ public class MainActivity extends Activity {
             back.setContentDescription("Предыдущая фаза");
             next.setContentDescription("Следующая фаза");
             reset.setContentDescription("Вернуть начальный ракурс");
-            Runnable sync=()->play.setText(model.isPlaying()?"Пауза":"Пуск");
+            Runnable sync=()->play.setText(model.isPlaying()?"Ⅱ 3D":"▶ 3D");
             play.setOnClickListener(v->{model.toggle();sync.run();});
+            play.setContentDescription("Пауза или запуск 3D-анимации");
             model.setOnClickListener(v->play.performClick());
             speed.setOnClickListener(v->{model.speed();speed.setText(model.isSlow()?"½×":"1×");});
             reset.setOnClickListener(v->model.reset());
@@ -1023,8 +1048,13 @@ public class MainActivity extends Activity {
     }
     private Bitmap pendingCard;
     private boolean pendingCardShare,exportBusy;
-    private void previewCard(JSONObject result,String caption,String author){
-        Bitmap art=assetBitmap("personal/face.jpg");if(art==null)art=localBitmap("face.jpg");if(art==null)art=assetBitmap("personal/motivation.jpg");
+    private Bitmap renderCard(JSONObject result,String caption,String author,boolean personal){
+        Bitmap art=null;
+        if(personal){
+            art=assetBitmap("personal/face.jpg");
+            if(art==null)art=localBitmap("face.jpg");
+            if(art==null)art=assetBitmap("personal/motivation.jpg");
+        }
         String title=result==null?"МОТИВАЦИЯ":result.optString("sport","Тренировка");
         ArrayList<String> metrics=new ArrayList<>();
         if(result!=null){
@@ -1034,19 +1064,27 @@ public class MainActivity extends Activity {
             if(result.optInt("avg")>0)metrics.add("Средний пульс  "+result.optInt("avg")+" уд/мин");
         }
         long date=result==null?System.currentTimeMillis():result.optLong("date",System.currentTimeMillis());
-        Bitmap card=StatusCard.render(art,title,metrics,caption,author,new java.text.SimpleDateFormat("dd.MM.yyyy",Locale.ROOT).format(new java.util.Date(date)));
+        if(art==null){
+            String key=title.toLowerCase(new Locale("ru"));
+            String file=key.contains("лыж")?"ski":key.contains("бег")||key.contains("ходьб")?"run":key.contains("отжим")||key.contains("груд")?"push":"pull";
+            art=assetBitmap("cards/"+file+".png");
+        }
+        return StatusCard.render(art,title,metrics,caption,author,new java.text.SimpleDateFormat("dd.MM.yyyy",Locale.ROOT).format(new java.util.Date(date)));
+    }
+    private void previewCard(JSONObject result,String caption,String author){
+        Bitmap card=renderCard(result,caption,author,true);
         ImageView image=new ImageView(this);image.setImageBitmap(card);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setMaxHeight(dp(440));image.setContentDescription("Предпросмотр карточки для статуса");
         new AlertDialog.Builder(this).setTitle("Карточка АНТИСКУФ").setView(image).setNegativeButton("Закрыть",null).setPositiveButton("В галерею",(d,w)->exportCard(card,false)).setNeutralButton("Поделиться",(d,w)->exportCard(card,true)).show();
     }
     private void exportCard(Bitmap card,boolean share){
-        if(exportBusy)return;
+        if(exportBusy){Toast.makeText(this,"Сохраняю предыдущую картинку…",Toast.LENGTH_SHORT).show();return;}
         if(Build.VERSION.SDK_INT<29){pendingCard=card;pendingCardShare=share;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/png").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"ANTISKUF-"+System.currentTimeMillis()+".png");try{startActivityForResult(i,EXPORT_CARD);}catch(Exception e){pendingCard=null;Toast.makeText(this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();}return;}
         exportBusy=true;new Thread(()->{
             Uri uri=null;try{
                 android.content.ContentValues values=new android.content.ContentValues();values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"ANTISKUF-"+System.currentTimeMillis()+".png");values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,"Pictures/ANTISKUF");values.put(android.provider.MediaStore.Images.Media.IS_PENDING,1);
                 uri=getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(uri==null)throw new java.io.IOException();
                 writeCard(uri,card);values.clear();values.put(android.provider.MediaStore.Images.Media.IS_PENDING,0);if(getContentResolver().update(uri,values,null,null)<=0)throw new java.io.IOException();
-                final Uri saved=uri;runOnUiThread(()->{exportBusy=false;if(!isFinishing()&&!isDestroyed()){Toast.makeText(this,"Карточка сохранена в галерее",Toast.LENGTH_SHORT).show();if(share)shareCard(saved);}});
+                final Uri saved=uri;runOnUiThread(()->{exportBusy=false;if(!isFinishing()&&!isDestroyed()){Toast.makeText(this,"Сохранено в галерее • Pictures/ANTISKUF",Toast.LENGTH_SHORT).show();if(share)shareCard(saved);}});
             }catch(Exception e){if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}runOnUiThread(()->{exportBusy=false;if(!isFinishing())Toast.makeText(this,"Не удалось сохранить карточку",Toast.LENGTH_LONG).show();});}
         },"antiskuf-card-export").start();
     }
@@ -1057,7 +1095,8 @@ public class MainActivity extends Activity {
             text("СЛОВА, КОТОРЫЕ ОСТАЮТСЯ",14,BLUE,true);
             text("«"+q.ru+"»",23,WHITE,true);text(q.author,17,YELLOW,true);
             text(q.origin,13,MUTED,false);text("Перевод на русский язык",12,MUTED,false);
-            button("Сохранить цитату • статус",YELLOW,()->previewCard(null,"«"+q.ru+"»",q.author+" • "+q.origin));
+            button("Сохранить цитату в галерею",YELLOW,()->exportCard(renderCard(null,"«"+q.ru+"»",q.author+" • "+q.origin,false),false));
+            button("Цитата с фото • поделиться",BLUE,()->previewCard(null,"«"+q.ru+"»",q.author+" • "+q.origin));
             button("Источник цитаты",BLUE,()->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(q.url)));}catch(Exception e){Toast.makeText(this,"Не удалось открыть источник",Toast.LENGTH_SHORT).show();}});
         });
     }
@@ -1074,8 +1113,10 @@ public class MainActivity extends Activity {
             compactRow(new String[]{"Легко","Умеренно","Тяжело"},new Runnable[]{()->saveEffort(j,1),()->saveEffort(j,2),()->saveEffort(j,3)});text("Если аналогичная тренировка была тяжёлой, тренер предложит облегчённую нагрузку. При боли, необычной одышке или головокружении остановись и оцени самочувствие.",13,MUTED,false);});
     }
     private void addAchievement(JSONObject j){
-        addEffortCard(j);
         int n=j.optInt("motivation_number",0);long date=j.optLong("date",0);int seed=n>0?n:(int)(date/86400000L);
+        button("Сохранить итог в галерею",YELLOW,()->exportCard(renderCard(j,MotivationData.closing(seed),"АНТИСКУФ",false),false));
+        button("Предпросмотр с фото и отправка",BLUE,()->previewCard(j,MotivationData.closing(seed),"АНТИСКУФ"));
+        addEffortCard(j);
         inPanel(YELLOW,()->{text("♛ ТЫ СДЕЛАЛ ЭТО!",30,YELLOW,true);
             text(n>0?"СОХРАНЁННАЯ ТРЕНИРОВКА № "+n:"СОХРАНЁННАЯ ТРЕНИРОВКА",14,BLUE,true);
             text(j.optString("sport")+" • "+formatTime(j.optLong("duration")),21,WHITE,true);
@@ -1085,20 +1126,21 @@ public class MainActivity extends Activity {
             text(MotivationData.article(j.optString("sport"),seed),17,WHITE,false);
             text(MotivationData.closing(seed),18,YELLOW,true);
         });
-        button("КАРТОЧКА РЕЗУЛЬТАТА • сохранить / поделиться",YELLOW,()->previewCard(j,MotivationData.closing(seed),"АНТИСКУФ"));
         quoteCard(MotivationData.quote(seed));
         button("Вся мотивация",PURPLE,this::showMotivation);
     }
-    private void showAchievement(JSONObject j){if(j==null){showHistory();return;}page=3;begin();heading("МОЯ ПОБЕДА","Твой результат, твоя история");addMotivationPoster();addAchievement(j);button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);}
+    private void showAchievement(JSONObject j){if(j==null){showHistory();return;}page=3;begin();heading("МОЯ ПОБЕДА","Твой результат, твоя история");addAchievement(j);addMotivationPoster();button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);}
     private void addMotivationPoster(){
         Bitmap art=assetBitmap("personal/motivation.jpg");
         if(art==null){if(packReady())showLocalPhoto("face.jpg");return;}
         ImageView poster=new ImageView(this);poster.setImageBitmap(art);poster.setAdjustViewBounds(true);poster.setScaleType(ImageView.ScaleType.FIT_CENTER);poster.setBackground(shape(0xff080f24,BLUE));poster.setClipToOutline(true);poster.setContentDescription("АНТИСКУФ. Поставь цель и двигайся к ней! Жизнь только начинается!");content.addView(poster,new LinearLayout.LayoutParams(-1,-2));
+        button("Сохранить оригинал плаката",BLUE,()->exportCard(art,false));
     }
     private void showMotivation(){
         page=3;begin();heading("МОТИВАЦИЯ","Дисциплина • характер • движение");navBar(3);
         addMotivationPoster();
-        button("МОТИВАЦИЯ • сохранить картинку",YELLOW,()->previewCard(null,"Поставь цель и двигайся к ней!","АНТИСКУФ"));
+        button("Сохранить мотивацию в галерею",YELLOW,()->exportCard(renderCard(null,"Поставь цель и двигайся к ней!","АНТИСКУФ",false),false));
+        button("Предпросмотр с фото и отправка",BLUE,()->previewCard(null,"Поставь цель и двигайся к ней!","АНТИСКУФ"));
         JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
         for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
         final long total=week;final int done=recent;
@@ -1161,6 +1203,8 @@ public class MainActivity extends Activity {
         if(outdoorLarge){addLargeOutdoorStats();button("К карте и всем показателям",BLUE,()->{outdoorLarge=false;showRunDashboard();});updateClock();syncOutdoor();return;}
         button("УЛИЧНЫЙ РЕЖИМ • крупные цифры",YELLOW,()->{outdoorLarge=true;showRunDashboard();});
         addOutdoorPanel();
+        ExerciseMedia.Item technique=ExerciseMedia.find(skiFree()?(sport.contains("конёк")?"Коньковый ход":"Лыжи"):"Бег");
+        preview(technique,136,()->showExercise(technique,this::showRunDashboard));
         compactRow(new String[]{"Часы и пульсометр","МПК / форма"},new Runnable[]{this::showHeart,this::showFitness});button(skiFree()?"Лыжные программы и техника":"Беговые программы и техника",PURPLE,skiFree()?this::showSkiPrograms:this::showRunningPrograms);text("Свободный бег и лыжи: фоновая запись при выключенном экране через службу Android. Не закрывай приложение принудительно. После уничтожения процесса требуется повторный старт.",12,MUTED,false);
         if(session)button("Сбросить без сохранения",MUTED,()->new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,x)->{started=0;accumulated=0;session=false;stopRunService();outdoor.reset();skiCadence=0;showRunDashboard();}).show());
         updateClock();syncOutdoor();
@@ -1179,7 +1223,7 @@ public class MainActivity extends Activity {
     private void showTimer() {
         if(runPlan>=0){showRunActive();return;}if(guidedPlan>=0){showGuide();return;}if(sport.equals("Бег")||skiFree()){showRunDashboard();return;}
         page=3; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text(sport,30,WHITE,true);
-        ExerciseMedia.Item activeSport=ExerciseMedia.find(sport);if(activeSport!=null&&!isOutdoorSport()){addMotion(activeSport,220);muscleText(activeSport);}
+        ExerciseMedia.Item activeSport=ExerciseMedia.find(sport);if(activeSport!=null&&isOutdoorSport())preview(activeSport,125,()->showExercise(activeSport,this::showTimer));if(activeSport!=null&&!isOutdoorSport()){addMotion(activeSport,220);muscleText(activeSport);}
         timerState=text("",16,PURPLE,true);
         heart=text(monitor.pulseText(),30,BLUE,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),15,MUTED,false);
@@ -1348,7 +1392,7 @@ public class MainActivity extends Activity {
         button("Следующий интервал",BLUE,this::nextRun);
         button("Завершить и сохранить",YELLOW,this::confirmRunFinish);
         addOutdoorPanel();
-        ExerciseMedia.Item item=ExerciseMedia.find(skiPlan()?(runPlan==4?"Коньковый ход":"Лыжи"):(runIsWork()?"Бег":"Ходьба"));if(item!=null)button("Техника движения",BLUE,()->showExercise(item));
+        ExerciseMedia.Item item=ExerciseMedia.find(skiPlan()?(runPlan==4?"Коньковый ход":"Лыжи"):(runIsWork()?"Бег":"Ходьба"));preview(item,120,()->showExercise(item,this::showRunActive));if(item!=null)button("Техника движения",BLUE,()->showExercise(item));
         button("На главную",MUTED,this::showHome);renderRun();
     }
     private void renderRun(){if(runClock!=null&&runPlan>=0){long ms=Math.max(0,(runPaused>0?runPaused:runPhaseEnd-SystemClock.elapsedRealtime())+999);runClock.setText(formatTime(ms));if(runRing!=null)runRing.setTime(formatTime(ms),Math.min(1f,ms/(1000f*runTimes[runPlan][runPhase])),runPaused>0?"ПАУЗА":runPhaseName(),runPaused==0);}}
@@ -1389,11 +1433,12 @@ public class MainActivity extends Activity {
         }catch(Exception ex){Toast.makeText(this,"Проверь данные. Тест Рокпорта рассчитан на людей в возрасте 30–69 лет.",Toast.LENGTH_LONG).show();}});
         button("Назад",BLUE,this::showFitness);
     }
-    private boolean streetsEnabled(){return prefs.getBoolean("street_map_v12",true);}
+    private boolean streetsEnabled(){return prefs.getBoolean("street_map_v12",false);}
     private TimeRing addRing(String title){TimeRing v=new TimeRing(this,title);content.addView(v,new LinearLayout.LayoutParams(-1,dp(250)));return v;}
     private void mapControls(RouteView v){
         LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
         String[] labels={"−","Весь маршрут","+"};for(int i=0;i<3;i++){final int index=i;Button b=new Button(this);b.setText(labels[i]);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackground(shape(SURFACE,BLUE));row.addView(b,new LinearLayout.LayoutParams(0,dp(48),i==1?2:1));b.setOnClickListener(x->{if(index==1)v.fit();else v.zoom(index==0?-1:1);});}
+        if(v==outdoorMap)button("Следить за движением",BLUE,v::follow);
     }
     private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.startsWith("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions(this);}}
@@ -1547,7 +1592,7 @@ public class MainActivity extends Activity {
         button("Сигнал окончания отдыха: "+(prefs.getBoolean("rest_bell",true)?"ВКЛ":"ВЫКЛ"),YELLOW,()->{prefs.edit().putBoolean("rest_bell",!prefs.getBoolean("rest_bell",true)).apply();showSettings();});
         button("Проверить звонок отдыха",BLUE,this::restBell);
         button("Отдых по умолчанию: "+prefs.getInt("default_rest",60)+" сек",PURPLE,()->chooseRest(false));
-        if(packReady())button("Посмотреть анимированную заставку",PURPLE,this::showSplash);
+        if(packReady())button("Посмотреть семейную заставку",PURPLE,this::showSplash);
         button("Выбрать главную обложку",YELLOW,() -> pickPhoto(PICK_HOME));
         button("Выбрать фото для силовых тренировок",BLUE,() -> pickPhoto(PICK_TRAINING));
         button("Убрать главную обложку",MUTED,() -> {prefs.edit().remove("home").apply(); showSettings();});
@@ -1637,15 +1682,15 @@ public class MainActivity extends Activity {
     private void showSplash(){
         page=5;begin();heading("Фитнес 40+","");
         final int request=++splashGeneration;
-        final ExerciseMedia.Item push=ExerciseMedia.find("Отжимания");
-        if(push!=null){
-            CoachView player=new CoachView(this,push.id,null,this::showHome);
-            content.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
-        }else{
-            Bitmap still=localBitmap("splash0.jpg");
-            if(still==null){showHome();return;}
-            ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageBitmap(still);content.addView(image,new LinearLayout.LayoutParams(-1,-2));
-        }
+        Bitmap still=heroImage();
+        if(still==null)still=localBitmap("splash0.jpg");
+        if(still==null){showHome();return;}
+        ImageView image=new ImageView(this);
+        image.setAdjustViewBounds(true);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setImageBitmap(still);
+        image.setContentDescription("Семейная заставка");
+        content.addView(image,new LinearLayout.LayoutParams(-1,-2));
         button("Войти в АНТИСКУФ",YELLOW,()->{splashGeneration++;showHome();});
         handler.postDelayed(()->{if(page==5&&request==splashGeneration&&!isFinishing()&&!isDestroyed())showHome();},3200);
     }
@@ -1654,7 +1699,7 @@ public class MainActivity extends Activity {
         page=3;begin();catalogToolbar(this::showSports);heading(fitness?"ФИТНЕС 40+":"ТРЕНАЖЁРНЫЙ ЗАЛ","Готовые комплексы • 4 на странице");
         compactRow(new String[]{fitness?"Зал":"✓ Зал",fitness?"✓ Фитнес":"Фитнес"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
         int start=fitness?25:17,end=fitness?28:25,pages=(end-start+3)/4,current=Math.max(0,Math.min(pages-1,requested));
-        for(int i=start+current*4;i<Math.min(end,start+current*4+4);i++){final int id=i;inPanel(BLUE,()->{text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнения • регулируемый круг",14,MUTED,false);button("Состав и старт",YELLOW,()->showGymOverview(id,fitness,current));});}
+        for(int i=start+current*4;i<Math.min(end,start+current*4+4);i++){final int id=i;inPanel(BLUE,()->{text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнения • регулируемый круг",14,MUTED,false);preview(ExerciseMedia.find(guidePlans[id][0]),122,()->showGymOverview(id,fitness,current));button("Состав и старт",YELLOW,()->showGymOverview(id,fitness,current));});}
         if(pages>1)compactRow(new String[]{"‹ Назад",(current+1)+" / "+pages,"Далее ›"},new Runnable[]{()->showGymFitness(fitness,current-1),()->{},()->showGymFitness(fitness,current+1)});
         if(!fitness)button("Техника упражнений в зале",BLUE,()->showExerciseCategory("Зал",()->showGymFitness(false,current),0));
         button("Все тренировки",BLUE,this::showSports);softenNewScreen();
@@ -1662,7 +1707,7 @@ public class MainActivity extends Activity {
     private void showGymOverview(int id,boolean fitness,int pageIndex){
         page=3;begin();catalogToolbar(()->showGymFitness(fitness,pageIndex));heading(guideNames[id],"Круговая программа • настрой под себя");
         text("Выбери лёгкий рабочий вес, оставляй 2–3 повторения в запасе. Для первых занятий достаточно одного круга. Вес пока выбирается вручную и не записывается.",15,MUTED,false);
-        for(int i=0;i<guidePlans[id].length;i++){String name=guidePlans[id][i];ExerciseMedia.Item item=ExerciseMedia.find(name);if(item!=null)button(name+" • "+guideTargets[id][i]+" повт.",BLUE,()->showExercise(item,()->showGymOverview(id,fitness,pageIndex)));}
+        for(int i=0;i<guidePlans[id].length;i++){String name=guidePlans[id][i];ExerciseMedia.Item item=ExerciseMedia.find(name);preview(item,120,()->showExercise(item,()->showGymOverview(id,fitness,pageIndex)));if(item!=null)button(name+" • "+guideTargets[id][i]+" повт.",BLUE,()->showExercise(item,()->showGymOverview(id,fitness,pageIndex)));}
         button("НАСТРОИТЬ И НАЧАТЬ",YELLOW,()->prepareCircuit(id,guideTargets[id].clone(),1,120));softenNewScreen();
     }
     private void showGuidePlans(){showGuidePlans(0);}
@@ -1676,6 +1721,7 @@ public class MainActivity extends Activity {
         text("ПРОГРАММЫ • "+(current+1)+" / "+pages,17,BLUE,true);
         for(int p=current*perPage;p<Math.min(ids.size(),(current+1)*perPage);p++){final int id=ids.get(p);inPanel(id==1?MAGENTA:BLUE,()->{
             text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнений • "+(id>=3?"настраиваемый круг":id==1?"3 подхода":"2 подхода"),13,MUTED,false);
+            preview(ExerciseMedia.find(guidePlans[id][0]),122,()->showGuideOverview(id,current));
             button("Открыть программу",YELLOW,()->showGuideOverview(id,current));
         });}
         compactRow(new String[]{current==0?"Первая страница":"‹ Назад",(current+1)+"/"+pages,current==pages-1?"Последняя":"Далее ›"},new Runnable[]{()->showGuidePlans(current-1),()->{},()->showGuidePlans(current+1)});
@@ -1684,7 +1730,12 @@ public class MainActivity extends Activity {
     }
     private void showGuideOverview(int id,int listPage){
         page=3;begin();catalogToolbar(()->showGuidePlans(listPage));heading(guideNames[id],"Состав программы");
-        for(int j=0;j<guidePlans[id].length;j++)text(guidePlans[id][j]+" • "+guideTargets[id][j]+(guidePlans[id][j].equals("Планка")?" сек":" повт."),16,WHITE,false);
+        for(int j=0;j<guidePlans[id].length;j++){
+            String name=guidePlans[id][j];
+            ExerciseMedia.Item item=ExerciseMedia.find(name);
+            text(name+" • "+guideTargets[id][j]+(name.equals("Планка")?" сек":" повт."),16,WHITE,false);
+            preview(item,120,()->showExercise(item,()->showGuideOverview(id,listPage)));
+        }
         text("Выбирай посильные повторения и отдыхай при необходимости. При боли, головокружении или необычной одышке прекрати тренировку.",14,MUTED,false);
         button("Настроить и начать",YELLOW,()->prepareGuide(id));button("Все программы",BLUE,()->showGuidePlans(listPage));
     }
@@ -1993,7 +2044,9 @@ public class MainActivity extends Activity {
             else text("Барометр • отсутствует",15,MUTED,false);
         }
         button("Найти пульсометр по Bluetooth",BLUE,monitor::scan);
+        button("Сопряжённые часы и датчики",BLUE,monitor::paired);
         button("Отключить датчик",PURPLE,monitor::disconnect);
+        text("На часах включи трансляцию пульса (Broadcast HR). Если поиск пустой, выбери свои часы из сопряжённых. Поддержка передачи пульса зависит от модели.",14,MUTED,false);
         text("Устройства со стандартной передачей пульса (Heart Rate)",17,WHITE,true);
         devices=new LinearLayout(this); devices.setOrientation(LinearLayout.VERTICAL); content.addView(devices);
         text("Надень и активируй датчик. Часы должны поддерживать передачу пульса по Bluetooth Low Energy (BLE). Показания поступают только от подключённого датчика. При свободном беге и лыжах пульс учитывается в фоне, пока соединение и служба записи активны. На других тренировках фоновая запись не гарантируется.",14,MUTED,false);

@@ -35,12 +35,15 @@ final class OutdoorTracker implements SensorEventListener,LocationListener {
  void stop(){if(active){gap=true;last=null;base=-1;speed=0;recent.clear();counterSamples.clear();}active=false;updateLocation();if(stepOn&&sm!=null)sm.unregisterListener(this);stepOn=false;}
  void reset(){stop();laps.reset();anchorElapsed=0;anchorClock=0;pts.clear();recent.clear();meters=0;steps=0;gpsMeasured=false;stepMeasured=false;lastFix=0;accuracy=0;}
  @Override public void onLocationChanged(Location l){if((!active&&!previewRequested)||l==null||!l.hasAccuracy()||!Float.isFinite(l.getAccuracy())||l.getAccuracy()<0||l.getAccuracy()>25||!WorkoutLogic.validPoint(l.getLatitude(),l.getLongitude()))return;long now=SystemClock.elapsedRealtime();long fix=l.getElapsedRealtimeNanos()/1000000;if(now-fix>10000||fix>now+1000)return;
- previewFix=new Location(l);if(!active||fix<recordFrom)return;accuracy=l.getAccuracy();lastFix=now;gpsMeasured=true;
- if(last==null){last=new Location(l);laps.anchor(meters,activeElapsed());append(l,true);gap=false;return;}
- double dt=(l.getElapsedRealtimeNanos()-last.getElapsedRealtimeNanos())/1e9;if(dt<=0)return;float d=last.distanceTo(l);
- if(dt>45){last=new Location(l);laps.anchor(meters,activeElapsed());append(l,true);speed=0;return;}
- if(d<Math.max(3,Math.max(l.getAccuracy(),last.getAccuracy())*.5)){if(l.hasSpeed()&&l.getSpeed()<.5)speed=0;return;}
- double v=d/dt;if(v>35){last=new Location(l);laps.anchor(meters,activeElapsed());append(l,true);speed=0;return;}
+ if(previewFix!=null&&l.getElapsedRealtimeNanos()<=previewFix.getElapsedRealtimeNanos())return;
+ if(!active||fix<recordFrom){previewFix=new Location(l);return;}
+ double dt=last==null?0:(l.getElapsedRealtimeNanos()-last.getElapsedRealtimeNanos())/1e9;
+ float d=last==null?0:last.distanceTo(l);
+ if(last!=null&&(dt<=0||!Float.isFinite(d)||(dt<=45&&d>=3&&d/dt>35)))return;
+ previewFix=new Location(l);accuracy=l.getAccuracy();lastFix=fix;gpsMeasured=true;
+ if(last==null||dt>45){last=new Location(l);laps.anchor(meters,activeElapsed());append(l,true);gap=false;speed=0;return;}
+ if(d<Math.max(3,Math.max(l.getAccuracy(),last.getAccuracy())*.5)){if(dt>=5||(l.hasSpeed()&&l.getSpeed()<.5))speed=0;return;}
+ double v=d/dt;
  meters+=d;laps.update(meters,activeElapsed());double instantaneous=l.hasSpeed()&&l.getSpeed()>=0&&l.getSpeed()<35?l.getSpeed():v;speed=speed==0?instantaneous:.65*speed+.35*instantaneous;last=new Location(l);append(l,gap);gap=false;
  }
  private long activeElapsed(){return anchorElapsed+Math.max(0,SystemClock.elapsedRealtime()-anchorClock);}

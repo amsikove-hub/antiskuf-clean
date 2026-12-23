@@ -7,6 +7,7 @@ test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 work=$(mktemp -d)
 catalog=AntiskufClean/app/src/main/java/com/antiskuf/app/ExerciseMedia.java
 grep -oE '^ item\("[a-zA-Z0-9_-]+"' "$catalog" | cut -d'"' -f2 | sed -n '1,32p' > "$work/ids"
+cp AntiskufClean/app/src/main/assets/cards/pull.png "$work/alt.jpg"
 cd "$work"
 test "$(wc -l < ids)" -eq 32
 tools="$ANDROID_HOME/build-tools/35.0.0"
@@ -20,7 +21,8 @@ mkdir -p assets/personal
 echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' | base64 -d > assets/personal/approved_hero.jpg
 while read -r id; do
     mkdir -p "assets/frames/$id"
-    for i in 0 1; do cp assets/personal/approved_hero.jpg "assets/frames/$id/$i.jpg"; done
+    cp assets/personal/approved_hero.jpg "assets/frames/$id/0.jpg"
+    cp alt.jpg "assets/frames/$id/1.jpg"
 done < ids
 "$tools/aapt" package -f -M AndroidManifest.xml -I "$ANDROID_HOME/platforms/android-35/android.jar" -A assets -F fixture-unsigned.apk
 "$tools/zipalign" -f 4 fixture-unsigned.apk aligned.apk

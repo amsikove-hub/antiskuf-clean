@@ -12,7 +12,7 @@ final class InstalledVersion {
     static final String ORIGINAL = "com.antiskuf.app.personal.migration";
     static final String[] PACKAGES = {
         ORIGINAL, "com.antiskuf.app.personal", "com.antiskuf.app.personal.v0311",
-        "com.antiskuf.app.personal.v031media", "com.antiskuf.app.personal.v031"
+        "com.antiskuf.app.personal.v031auto", "com.antiskuf.app.personal.v031media", "com.antiskuf.app.personal.v031"
     };
 
     static PackageInfo original(Context c) {

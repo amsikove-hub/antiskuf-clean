@@ -16,7 +16,9 @@ final class RouteView extends View {
  void setRoute(List<OutdoorTracker.Pt> list){pts=list;invalidate();}
  void setPreview(OutdoorTracker.Pt q){preview=q;invalidate();}
  void zoom(int delta){zoomDelta=Math.max(-7,Math.min(3,zoomDelta+delta));invalidate();}
- void fit(){zoomDelta=0;invalidate();}
+ private boolean following;
+ void follow(){following=true;zoomDelta=0;invalidate();}
+ void fit(){following=false;zoomDelta=0;invalidate();}
  private double px(double lon,int z){return (lon+180)/360*Math.pow(2,z)*256;}
  private double py(double lat,int z){double r=Math.toRadians(Math.max(-85,Math.min(85,lat)));return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)*256;}
  private void label(Canvas c,String s,float y){p.setStyle(Paint.Style.FILL);p.setColor(0xffcbd6ee);p.setTextSize(Math.min(getWidth()/27f,15*getResources().getDisplayMetrics().scaledDensity));p.setTextAlign(Paint.Align.CENTER);c.drawText(s,getWidth()/2f,y,p);p.setTextAlign(Paint.Align.LEFT);}
@@ -25,7 +27,12 @@ final class RouteView extends View {
  List<OutdoorTracker.Pt> points=pts.isEmpty()?Collections.singletonList(preview):pts;
  double minLat=90,maxLat=-90,minLon=180,maxLon=-180;for(OutdoorTracker.Pt q:points){minLat=Math.min(minLat,q.lat);maxLat=Math.max(maxLat,q.lat);minLon=Math.min(minLon,q.lon);maxLon=Math.max(maxLon,q.lon);}
  int z=16;for(;z>3;z--)if(px(maxLon,z)-px(minLon,z)<w*.78&&py(minLat,z)-py(maxLat,z)<h*.78)break;z=Math.max(3,Math.min(19,z+zoomDelta));
- double cx=(px(minLon,z)+px(maxLon,z))/2,cy=(py(minLat,z)+py(maxLat,z))/2;double left=cx-w/2.,top=cy-h/2.;
+ double cx=(px(minLon,z)+px(maxLon,z))/2,cy=(py(minLat,z)+py(maxLat,z))/2;if(following){
+    OutdoorTracker.Pt q=points.get(points.size()-1);
+    z=Math.min(19,17+zoomDelta);
+    cx=px(q.lon,z);cy=py(q.lat,z);
+ }
+ double left=cx-w/2.,top=cy-h/2.;
  int shown=0;boolean pending=false;
  if(streets){for(int tx=(int)Math.floor(left/256);tx<=Math.floor((left+w)/256);tx++)for(int ty=(int)Math.floor(top/256);ty<=Math.floor((top+h)/256);ty++){if(ty<0||ty>=(1<<z))continue;int x=Math.floorMod(tx,1<<z);String key=z+"_"+x+"_"+ty;Bitmap b=CACHE.get(key);if(b!=null){c.drawBitmap(b,null,new RectF((float)(tx*256-left),(float)(ty*256-top),(float)((tx+1)*256-left),(float)((ty+1)*256-top)),tilePaint);shown++;}else{Long retry=RETRY.get(key);if(retry==null||retry<System.currentTimeMillis()){pending=true;load(key,z,x,ty);}}}}
  if(shown==0){label(c,streets?(pending?"Загрузка карты улиц…":"Карта недоступна. Проверь подключение к интернету."):"Карта улиц отключена",h*.17f);}
@@ -37,7 +44,7 @@ final class RouteView extends View {
  }
  private void load(String key,int z,int x,int y){if(LOADING.size()>=24||!LOADING.add(key))return;Context ctx=getContext().getApplicationContext();EXEC.execute(()->{try{
  File dir=new File(ctx.getCacheDir(),"osm_tiles");dir.mkdirs();File f=new File(dir,key+".png");Bitmap b=null;long age=System.currentTimeMillis()-f.lastModified();if(f.isFile()&&age<7L*24*3600000)b=BitmapFactory.decodeFile(f.getPath());
- if(b==null){HttpURLConnection conn=(HttpURLConnection)new URL("https://tile.openstreetmap.org/"+z+"/"+x+"/"+y+".png").openConnection();conn.setConnectTimeout(6000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","AntiskufPersonal/0.22 (https://github.com/amsikove-hub/antiskuf-clean)");try{if(conn.getResponseCode()==200){try(InputStream in=conn.getInputStream()){b=BitmapFactory.decodeStream(in);}if(b!=null)try(FileOutputStream out=new FileOutputStream(f)){b.compress(Bitmap.CompressFormat.PNG,100,out);}}}finally{conn.disconnect();}}
+ if(b==null){HttpURLConnection conn=(HttpURLConnection)new URL("https://tile.openstreetmap.org/"+z+"/"+x+"/"+y+".png").openConnection();conn.setConnectTimeout(6000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","AntiskufPersonal/0.31.7 (https://github.com/amsikove-hub/antiskuf-clean)");try{if(conn.getResponseCode()==200){try(InputStream in=conn.getInputStream()){b=BitmapFactory.decodeStream(in);}if(b!=null)try(FileOutputStream out=new FileOutputStream(f)){b.compress(Bitmap.CompressFormat.PNG,100,out);}}}finally{conn.disconnect();}}
  if(b!=null){CACHE.put(key,b);RETRY.remove(key);}else RETRY.put(key,System.currentTimeMillis()+30000);
  }catch(Exception e){RETRY.put(key,System.currentTimeMillis()+30000);}finally{LOADING.remove(key);postInvalidate();}});}
 }

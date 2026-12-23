@@ -43,14 +43,30 @@ final class HeartMonitor {
     String label(BluetoothDevice d){try {String n=d.getName(); return (n==null?"Датчик Bluetooth":n)+" · "+d.getAddress();}catch(SecurityException e){return "Датчик Bluetooth";}}
     private String[] permissions(){return Build.VERSION.SDK_INT>=31?new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT}:new String[]{Manifest.permission.ACCESS_FINE_LOCATION};}
     private boolean permitted(){for(String p:permissions()) if(activity.checkSelfPermission(p)!=PackageManager.PERMISSION_GRANTED) return false; return true;}
-    void afterPermission(){if(permitted()) scan(); else setState("Разрешение Bluetooth (или геолокации на Android 11 и ниже) не предоставлено.");}
+    private boolean wantPaired;
+    void paired(){
+        if(closed)return;
+        wantPaired=true;
+        if(!permitted()){activity.requestPermissions(permissions(),REQUEST);return;}
+        stopScan();found.clear();
+        try{
+            if(adapter==null||!adapter.isEnabled()){setState("Включи Bluetooth и повтори поиск.");return;}
+            for(BluetoothDevice d:adapter.getBondedDevices()){
+                if(d.getType()==BluetoothDevice.DEVICE_TYPE_LE||d.getType()==BluetoothDevice.DEVICE_TYPE_DUAL)
+                    found.put(d.getAddress(),d);
+            }
+            setState(found.isEmpty()?"Нет сопряжённых BLE-устройств. Включи трансляцию пульса и нажми «Найти пульсометр».":"Выбери свои часы или нагрудный датчик. Проверим передачу пульса при подключении.");
+        }catch(RuntimeException e){setState("Нет доступа к сопряжённым устройствам. Проверь разрешения Bluetooth.");}
+    }
+    void afterPermission(){if(permitted()){if(wantPaired)paired();else scan();}else setState("Разрешение Bluetooth (или геолокации на Android 11 и ниже) не предоставлено.");}
     void scan(){
+        wantPaired=false;
         if(closed)return;
         if(!permitted()){activity.requestPermissions(permissions(),REQUEST);return;}
         if(adapter==null){setState("Bluetooth недоступен на этом устройстве.");return;}
         try {
             if(!adapter.isEnabled()){setState("Включи Bluetooth в настройках телефона и повтори поиск.");return;}
-            disconnect(); found.clear(); scanner=adapter.getBluetoothLeScanner();
+            stopScan(); found.clear(); scanner=adapter.getBluetoothLeScanner();
             if(scanner==null){setState("Поиск датчиков Bluetooth недоступен.");return;}
             ScanFilter filter=new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build();
             ScanSettings settings=new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
@@ -83,7 +99,7 @@ final class HeartMonitor {
             try {
                 BluetoothGattService service=g.getService(SERVICE); BluetoothGattCharacteristic c=service==null?null:service.getCharacteristic(MEASURE);
                 BluetoothGattDescriptor d=c==null?null:c.getDescriptor(CCCD);
-                if(c==null||d==null||!g.setCharacteristicNotification(c,true)){fail(g,"Датчик не поддерживает стандартную передачу пульса.");return;}
+                if(c==null||d==null||(c.getProperties()&(BluetoothGattCharacteristic.PROPERTY_NOTIFY|BluetoothGattCharacteristic.PROPERTY_INDICATE))==0||!g.setCharacteristicNotification(c,true)){fail(g,"Датчик не поддерживает стандартную передачу пульса.");return;}
                 byte[] enable=(c.getProperties()&BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0?BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE:BluetoothGattDescriptor.ENABLE_INDICATION_VALUE;
                 boolean ok;
                 if(Build.VERSION.SDK_INT>=33) ok=g.writeDescriptor(d,enable)==BluetoothStatusCodes.SUCCESS;
@@ -96,10 +112,9 @@ final class HeartMonitor {
         @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value){receive(g,c,value==null?null:value.clone());}
     };
     private void receive(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value){
-        if(!MEASURE.equals(c.getUuid())||value==null||value.length<2)return;
-        int flags=value[0]&255; boolean wide=(flags&1)!=0; if(wide&&value.length<3)return;
-        int pulse=(value[1]&255)+(wide?((value[2]&255)<<8):0);
-        boolean contactMissing=(flags&4)!=0&&(flags&2)==0;
+        if(!MEASURE.equals(c.getUuid()))return;
+        int pulse=RunMetrics.decodePulse(value);
+        boolean contactMissing=pulse==-2;
         main.post(() -> {if(!active(g))return; ready=true; bpm=contactMissing||pulse<20||pulse>250?-1:pulse;state=contactMissing?"Нет контакта датчика с кожей":bpm<0?"Некорректное показание пульса":"Датчик подключён"; main.removeCallbacks(expire);main.postDelayed(expire,12000);notifyUi();});
     }
     void disconnect(){stopScan();main.removeCallbacks(connectTimeout);main.removeCallbacks(expire);BluetoothGatt previous=gatt;gatt=null;ready=false;bpm=-1;if(previous!=null){try{previous.disconnect();}catch(RuntimeException ignored){}try{previous.close();}catch(RuntimeException ignored){}}setState("Датчик не подключён");}

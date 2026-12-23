@@ -40,7 +40,12 @@ final class LogicTest {
   check(!CoachData.reduceToday(0,0,0,120L*60000,20L*60000,3,1),"not enough baseline");
   RepCounter counter=new RepCounter(110,155);long t=0;for(double a:new double[]{170,90,170})for(int i=0;i<8;i++){counter.accept(a,t);t+=100;}check(counter.count()==1,"full rep");counter.lost();for(int i=0;i<8;i++){counter.accept(90,t);t+=100;}for(int i=0;i<8;i++){counter.accept(170,t);t+=100;}check(counter.count()==1,"no incomplete rep after tracking lost");near(RepCounter.angle(0,1,0,0,1,0),90);
   check(RunMetrics.averageCadence(1800,600000)==180&&RunMetrics.averageCadence(0,600000)==0,"session cadence");
+  check(RunMetrics.decodePulse(new byte[]{0,(byte)154})==154,"8-bit pulse");
+  check(RunMetrics.decodePulse(new byte[]{7,(byte)201,0})==201,"16-bit pulse");
+  check(RunMetrics.decodePulse(new byte[]{4,72})==-2,"skin contact");
+  check(RunMetrics.decodePulse(new byte[]{1,72})==-1&&RunMetrics.decodePulse(null)==-1&&RunMetrics.decodePulse(new byte[]{1,1,1})==-1,"truncated or invalid pulse");
   check(RunMetrics.pulseZone(100,200)==1&&RunMetrics.pulseZone(140,200)==3&&RunMetrics.pulseZone(180,200)==5&&RunMetrics.pulseZone(120,0)==-1,"zone thresholds");
+  check(BackupRules.accept("assistant_auto_voice",false)&&BackupRules.accept("lab_hrmax",180)&&!BackupRules.accept("lab_hrmax",999),"voice and heart rate backup");
   System.out.println("PASS: "+checks+" assertions");
  }
 }
