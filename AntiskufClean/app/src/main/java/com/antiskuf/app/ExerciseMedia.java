@@ -94,6 +94,59 @@ final class ExerciseMedia {
  private final String id;private java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);private final RectF targetRect=new RectF();
  private Movie movie;private FrameTiming timing;private long last;private double elapsed;private boolean playing=true,slow=false,smooth=false,canSmooth=false,sourceFrames=false,loading=false,loaded=false;
  private int generation;private java.util.concurrent.Future<?> pending;private final String smoothFolder;
+ private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private com.google.mlkit.vision.pose.PoseDetector poseDetector;
+ private float[][] poseFrames;
+ private boolean guides=true,poseBusy=false;
+ private int poseEpoch,poseNext;
+ private static final int[][] LINKS={{11,13},{13,15},{12,14},{14,16},{11,23},{12,24},{23,25},{25,27},{24,26},{26,28}};
+ void toggleGuides(){guides=!guides;if(guides)scanPose();invalidate();}
+ private void resetPose(){
+  poseEpoch++;poseFrames=null;poseNext=0;
+  if(poseDetector!=null){poseDetector.close();poseDetector=null;}
+ }
+ private void scanPose(){
+  if(!guides||poseBusy||loading||frames.isEmpty()||!isAttachedToWindow())return;
+  if(poseFrames==null)poseFrames=new float[frames.size()][];
+  if(poseNext>=frames.size())return;
+  final int epoch=poseEpoch,index=poseNext++;
+  final Bitmap frame=frames.get(index);
+  Bitmap image=null;
+  try{
+   int w=frame.getWidth(),h=frame.getHeight();float scale=Math.min(1f,512f/Math.max(w,h));
+   image=Bitmap.createScaledBitmap(frame,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),true);
+   if(image==frame)image=frame.copy(Bitmap.Config.ARGB_8888,false);
+   if(image==null)return;
+   final Bitmap input=image;final int iw=input.getWidth(),ih=input.getHeight();
+   if(poseDetector==null)poseDetector=com.google.mlkit.vision.pose.PoseDetection.getClient(new com.google.mlkit.vision.pose.defaults.PoseDetectorOptions.Builder().setDetectorMode(com.google.mlkit.vision.pose.defaults.PoseDetectorOptions.SINGLE_IMAGE_MODE).build());
+   poseBusy=true;
+   poseDetector.process(com.google.mlkit.vision.common.InputImage.fromBitmap(input,0)).addOnCompleteListener(task->{
+    try{
+     if(epoch==poseEpoch&&poseFrames!=null&&index<poseFrames.length&&task.isSuccessful()){
+      float[] coords=new float[33*3];com.google.mlkit.vision.pose.Pose pose=task.getResult();
+      if(pose!=null)for(int j=11;j<=28;j++){
+       com.google.mlkit.vision.pose.PoseLandmark lm=pose.getPoseLandmark(j);
+       if(lm!=null&&lm.getInFrameLikelihood()>=.85f){PointF pt=lm.getPosition();float x=pt.x/iw,y=pt.y/ih;
+        if(x>=0&&x<=1&&y>=0&&y<=1){coords[j*3]=x;coords[j*3+1]=y;coords[j*3+2]=lm.getInFrameLikelihood();}
+       }
+      }
+      poseFrames[index]=coords;invalidate();
+     }
+    }finally{input.recycle();poseBusy=false;if(isAttachedToWindow())postDelayed(this::scanPose,35);}
+   });
+  }catch(Exception e){if(image!=null&&!image.isRecycled())image.recycle();poseBusy=false;if(isAttachedToWindow())postDelayed(this::scanPose,80);}
+ }
+ private void drawGuides(Canvas c,int index){
+  if(!guides||poseFrames==null||poseNext<poseFrames.length||poseBusy||index>=poseFrames.length||poseFrames[index]==null)return;
+  float[] q=poseFrames[index];float w=targetRect.width(),h=targetRect.height();
+  guidePaint.setColor(0xa6c8edff);guidePaint.setStrokeWidth(Math.max(1.2f,w/340f));guidePaint.setStrokeCap(Paint.Cap.ROUND);
+  for(int[] edge:LINKS){int a=edge[0]*3,b=edge[1]*3;if(q[a+2]<.85f||q[b+2]<.85f)continue;
+   if(Math.hypot((q[a]-q[b])*w,(q[a+1]-q[b+1])*h)>Math.max(w,h)*.42)continue;
+   c.drawLine(targetRect.left+q[a]*w,targetRect.top+q[a+1]*h,targetRect.left+q[b]*w,targetRect.top+q[b+1]*h,guidePaint);
+  }
+  guidePaint.setColor(0xd0e1f4ff);
+  for(int j:new int[]{11,12,13,14,15,16,23,24,25,26,27,28}){int k=j*3;if(q[k+2]>=.85f)c.drawCircle(targetRect.left+q[k]*w,targetRect.top+q[k+1]*h,Math.max(1.6f,w/180f),guidePaint);}
+ }
  private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;}
  Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
  private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
@@ -119,9 +172,9 @@ final class ExerciseMedia {
   pending=DECODER.submit(()->{Clip clip=decode(preferSmooth);if(clip==null)return;post(()->{
    if(request!=generation||!isAttachedToWindow()){for(Bitmap b:clip.frames)b.recycle();return;}
    advanceClock(SystemClock.uptimeMillis());double phase=timing==null?0.0:(elapsed%timing.duration)/timing.duration;
-   java.util.ArrayList<Bitmap> previous=frames;frames=clip.frames;for(Bitmap b:previous)b.recycle();movie=clip.movie;timing=clip.timing;smooth=clip.smooth;if(preferSmooth&&!smooth)canSmooth=false;
+   resetPose();java.util.ArrayList<Bitmap> previous=frames;frames=clip.frames;for(Bitmap b:previous)b.recycle();movie=clip.movie;timing=clip.timing;smooth=clip.smooth;if(preferSmooth&&!smooth)canSmooth=false;
    sourceFrames=!frames.isEmpty();loading=false;loaded=true;pending=null;elapsed=timing==null?0:phase*timing.duration;last=0;
-   setLayerType(movie!=null?View.LAYER_TYPE_SOFTWARE:View.LAYER_TYPE_NONE,null);invalidate();
+   setLayerType(movie!=null?View.LAYER_TYPE_SOFTWARE:View.LAYER_TYPE_NONE,null);invalidate();post(this::scanPose);
   });});invalidate();
  }
  private boolean visibleForPlayback(){return isAttachedToWindow()&&isShown()&&getWindowVisibility()==VISIBLE;}
@@ -137,15 +190,15 @@ final class ExerciseMedia {
  void speed(){advanceClock(SystemClock.uptimeMillis());slow=!slow;last=0;invalidate();}
  void mode(){if(!canSmooth||loading)return;load(!smooth);}
  void step(int delta){if(timing==null)return;playing=false;last=0;int next=timing.step(timing.index((long)elapsed),delta);elapsed=timing.starts[next];invalidate();}
- @Override protected void onAttachedToWindow(){super.onAttachedToWindow();last=0;if(!loaded)load(canSmooth);invalidate();}
- @Override protected void onDetachedFromWindow(){last=0;generation++;if(pending!=null)pending.cancel(true);pending=null;loading=false;super.onDetachedFromWindow();}
+ @Override protected void onAttachedToWindow(){super.onAttachedToWindow();last=0;if(!loaded)load(canSmooth);else post(this::scanPose);invalidate();}
+ @Override protected void onDetachedFromWindow(){last=0;generation++;if(pending!=null)pending.cancel(true);pending=null;loading=false;resetPose();super.onDetachedFromWindow();}
  @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);last=0;if(visibility==VISIBLE)invalidate();}
  @Override protected void onVisibilityChanged(View changedView,int visibility){super.onVisibilityChanged(changedView,visibility);last=0;if(isShown())invalidate();}
  @Override protected void onDraw(Canvas c){
   super.onDraw(c);c.drawColor(0xff101024);
   if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0)){paint.setColor(0xffb4b1c8);paint.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);paint.setTextAlign(Paint.Align.CENTER);c.drawText(loading?"Подготовка кадров…":"Анимация недоступна",getWidth()/2f,getHeight()/2f,paint);return;}
   long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;advanceClock(now);
-  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;targetRect.set(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale);c.drawBitmap(b,null,targetRect,paint);if(playing&&visibleForPlayback())postInvalidateOnAnimation();return;}
+  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;int index=timing.index((long)elapsed);Bitmap b=frames.get(index);float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;targetRect.set(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale);c.drawBitmap(b,null,targetRect,paint);drawGuides(c,index);if(playing&&visibleForPlayback())postInvalidateOnAnimation();return;}
   movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&visibleForPlayback())postInvalidateOnAnimation();
  }
  }
