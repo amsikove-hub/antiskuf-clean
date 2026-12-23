@@ -813,7 +813,7 @@ public class MainActivity extends Activity {
         button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
     }
-    private boolean hasExerciseMotion(ExerciseMedia.Item item){return item!=null&&(assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("original_smooth/"+item.id+"/0.jpg")||assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg"));}
+    private boolean hasExerciseMotion(ExerciseMedia.Item item){return item!=null&&(assetExists("approved_motion/"+item.id+"/0.jpg")||assetExists("photo_motion/"+item.id+"/0.jpg")||assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("original_smooth/"+item.id+"/0.jpg")||assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg"));}
     private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
     private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
     private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
@@ -1484,7 +1484,7 @@ public class MainActivity extends Activity {
         final int request=++splashGeneration;
         final ExerciseMedia.Item push=ExerciseMedia.find("Отжимания");
         if(push!=null&&hasExerciseMotion(push)){
-            ExerciseMedia.Player player=new ExerciseMedia.Player(this,push.id);player.toggleGuides();
+            ExerciseMedia.Player player=new ExerciseMedia.Player(this,push.id);
             content.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
         }else{
             Bitmap still=localBitmap("splash0.jpg");
