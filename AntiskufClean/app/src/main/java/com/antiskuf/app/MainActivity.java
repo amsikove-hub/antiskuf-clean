@@ -594,7 +594,22 @@ public class MainActivity extends Activity {
         text("БЕГОВЫЕ РЕКОРДЫ",19,BLUE,true);text(longest>0?String.format(new Locale("ru"),"Самый длинный маршрут: %.2f км",longest/1000):"Нет записанных маршрутов бега",18,WHITE,true);
         text(Double.isFinite(fast)?"Лучший средний темп маршрута от 1 км: "+WorkoutLogic.pace(fast)+" мин/км":"Нет подходящих данных о темпе",17,WHITE,false);
         text("Звания зависят от регулярности, а не от величины нагрузки. Рекорды рассчитаны по доступной истории (до 200 тренировок), а силовые результаты вводятся вручную.",14,MUTED,false);
+        button("Испытания • регулярность",PURPLE,this::showConsistencyChallenges);
         button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);
+    }
+    private void showConsistencyChallenges(){
+        page=3;begin();catalogToolbar(this::showRecords);heading("ИСПЫТАНИЯ","Не на скорость, а на регулярность");
+        java.util.HashSet<String> days=trainingDays();java.time.LocalDate now=java.time.LocalDate.now();int week=0,month=0;
+        for(int i=0;i<30;i++)if(days.contains(now.minusDays(i).toString())){month++;if(i<7)week++;}
+        challengeCard("Первый шаг",days.isEmpty()?0:1,1);
+        challengeCard("Ритм недели",week,2);
+        challengeCard("Месяц движения",month,8);
+        text("Учитываются дни с сохранённой тренировкой от минуты, а не количество подходов. Не тренируйся через боль или усталость ради звания.",14,MUTED,false);
+        button("Мои рекорды",BLUE,this::showRecords);softenNewScreen();
+    }
+    private void challengeCard(String name,int done,int target){
+        inPanel(done>=target?YELLOW:BLUE,()->{text((done>=target?"♛ ":"")+name,20,WHITE,true);text(Math.min(done,target)+" / "+target+" тренировочных дней",15,YELLOW,true);
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(target);bar.setProgress(Math.min(done,target));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(YELLOW));content.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));});
     }
     private void showPlan(){
         page=3;begin();heading("План на сегодня",today()+" • "+done()+" из 5");
