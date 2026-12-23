@@ -105,8 +105,8 @@ final class ExerciseMedia {
  @Override protected void onVisibilityChanged(View changedView,int visibility){super.onVisibilityChanged(changedView,visibility);last=0;if(isShown())invalidate();}
  @Override protected void onDraw(Canvas c){
   super.onDraw(c);c.drawColor(0xff101024);if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0))return;
-  long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;if(playing&&last!=0&&isShown())elapsed+=Math.min(100,Math.max(0,now-last))*speed;last=now;
-  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;c.drawBitmap(b,null,new RectF(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale),paint);if(playing&&isShown())postInvalidateOnAnimationDelayed(Math.max(0,(long)Math.ceil(timing.delay((long)elapsed)/speed)-8));return;}
+  long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;if(playing&&last!=0&&isShown())elapsed+=Math.max(0,now-last)*speed;last=now;
+  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;c.drawBitmap(b,null,new RectF(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale),paint);if(playing&&isShown())postInvalidateDelayed(Math.max(8,(long)Math.ceil(timing.delay((long)elapsed)/speed)));return;}
   movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&isShown())postInvalidateDelayed(33);
  }
  }
