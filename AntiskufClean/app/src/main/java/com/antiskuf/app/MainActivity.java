@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
     private void homeTile(LinearLayout row,String title,String subtitle,String icon,int accent,Runnable action){
         LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(3),dp(8),dp(3),dp(7));cell.setMinimumHeight(dp(110));
         int tint=Color.rgb(13+Color.red(accent)/12,15+Color.green(accent)/12,32+Color.blue(accent)/10);
-        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{tint,0xff0b1022});bg.setCornerRadius(dp(13));bg.setStroke(dp(1.5f),accent);cell.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30ffffff),bg,null));
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{tint,0xff0b1022});bg.setCornerRadius(dp(13));bg.setStroke(dp(2),accent);cell.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30ffffff),bg,null));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(116),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(cell,lp);
         cell.addView(new HomeGlyph(icon,accent),new LinearLayout.LayoutParams(dp(36),dp(36)));
         TextView t=heroLabel(title,14,WHITE,false);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(-1,dp(23));tl.topMargin=dp(4);cell.addView(t,tl);
