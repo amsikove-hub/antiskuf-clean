@@ -17,6 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
       - name: Test online assistant gateway (mocked upstream, no API key)
         run: python3 -m unittest discover -s assistant-server -p 'test_*.py' -v
       - name: Test workout transitions, pace, nutrition and fitness calculations
@@ -37,7 +38,12 @@ jobs:
 
       - name: Prepare separate-install code package for offline personal assembly
         run: |
-          gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
+          set -o pipefail
+          if ! gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true 2>&1 | tee /tmp/build.log; then
+            grep -q '429 from server' /tmp/build.log || exit 1
+            echo "ORG_GRADLE_PROJECT_useCentralMirror=true" >> "$GITHUB_ENV"
+            gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true -PuseCentralMirror=true
+          fi
           cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31-test.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify ANTISKUF-0.31-test.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031coach'"

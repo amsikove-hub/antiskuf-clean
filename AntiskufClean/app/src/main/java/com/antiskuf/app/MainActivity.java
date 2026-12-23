@@ -912,6 +912,9 @@ public class MainActivity extends Activity {
     private void showExerciseCategory(String category,Runnable parent,int scrollY){
         page=3;begin();catalogToolbar(parent);heading(category.equals("Все")?"ВСЕ УПРАЖНЕНИЯ":category.equals("Анимации")?"АНИМАЦИИ":category.toUpperCase(new Locale("ru")),categoryCount(category)+" • упражнения и техника");
         final ScrollView current=catalogScroll;
+        if(category.equals("Все")||category.equals("Анимации")){
+            compactRow(new String[]{"По разделам","По мышцам"},new Runnable[]{this::showExercises,this::showMuscleMap});
+        }
         for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(!inCategory(item,category))continue;
             inPanel(BLUE,()->{
                 text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
@@ -1069,6 +1072,9 @@ public class MainActivity extends Activity {
         if(art==null){
             String key=title.toLowerCase(new Locale("ru"));
             String file=key.contains("лыж")?"ski":key.contains("бег")||key.contains("ходьб")?"run":key.contains("отжим")||key.contains("груд")?"push":"pull";
+            if(key.contains("ног")||key.contains("присед"))file="squat";
+            if(key.contains("зал")||key.contains("жим ")||key.contains("гантел"))file="gym";
+            if(result==null)file=caption.startsWith("«")?"ski":"run";
             art=assetBitmap("cards/"+file+".png");
         }
         return StatusCard.render(art,title,metrics,caption,author,new java.text.SimpleDateFormat("dd.MM.yyyy",Locale.ROOT).format(new java.util.Date(date)));
@@ -1122,7 +1128,7 @@ public class MainActivity extends Activity {
         inPanel(YELLOW,()->{text("♛ ТЫ СДЕЛАЛ ЭТО!",30,YELLOW,true);
             text(n>0?"СОХРАНЁННАЯ ТРЕНИРОВКА № "+n:"СОХРАНЁННАЯ ТРЕНИРОВКА",14,BLUE,true);
             text(j.optString("sport")+" • "+formatTime(j.optLong("duration")),21,WHITE,true);
-            if(j.has("sets"))text(j.optInt("sets")+" подходов • "+j.optInt("reps")+" повторений",20,YELLOW,true);
+            if(j.has("sets"))text("Подходы • "+j.optInt("sets")+"     Повторения • "+j.optInt("reps"),18,YELLOW,true);
             JSONObject o=j.optJSONObject("outdoor");if(o!=null)text(OutdoorTracker.summary(o),17,BLUE,true);
             text(MotivationData.title(j.optString("sport")),23,WHITE,true);
             text(MotivationData.article(j.optString("sport"),seed),17,WHITE,false);
@@ -1146,7 +1152,7 @@ public class MainActivity extends Activity {
         JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
         for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
         final long total=week;final int done=recent;
-        inPanel(BLUE,()->{text("ТВОИ ПОБЕДЫ",20,BLUE,true);text(count+" сохранённых тренировок",26,YELLOW,true);text("За последние 7 дней: "+done+" • "+formatTime(total),16,WHITE,false);text("Не сравнивай себя с другими. У каждого свой путь.",16,WHITE,false);});
+        inPanel(BLUE,()->{text("ТВОИ ПОБЕДЫ",20,BLUE,true);text("Всего тренировок • "+count,26,YELLOW,true);text("За последние 7 дней: "+done+" • "+formatTime(total),16,WHITE,false);text("Не сравнивай себя с другими. У каждого свой путь.",16,WHITE,false);});
         if(all.length()>0)button("Последняя победа",YELLOW,()->showAchievement(all.optJSONObject(0)));
         int today=(int)(now/86400000L);quoteCard(MotivationData.quote(today));
         text("МОТИВАЦИОННЫЕ СТАТЬИ",20,BLUE,true);
@@ -1157,7 +1163,7 @@ public class MainActivity extends Activity {
     private void showHistory(){
         page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);button("СПОРТИВНАЯ ЛАБОРАТОРИЯ",YELLOW,()->showSportLab(false,7));button("Графики по упражнениям",YELLOW,this::showExerciseProgress);button("Личные рекорды и спортивные звания",YELLOW,this::showRecords);button("Самочувствие и восстановление",BLUE,this::showRecovery);button("Календарь тренировок",PURPLE,()->showCalendar(0));
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
-        final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
+        final long sum=total;inPanel(PURPLE,()->{text("Тренировок в дневнике • "+list.length(),24,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
         for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);if(item.has("rounds"))text("Круги: "+item.optInt("rounds")+" / "+item.optInt("planned_rounds"),15,YELLOW,true);if(item.has("exercise_log"))button("Все подходы и повторения",BLUE,()->showSetLog(item));button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));button("Карточка результата",BLUE,()->previewCard(item,MotivationData.closing(item.optInt("motivation_number",0)),"АНТИСКУФ"));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
         button("На главную",YELLOW,this::showHome);
@@ -1444,7 +1450,10 @@ public class MainActivity extends Activity {
     private void mapControls(RouteView v){
         LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
         String[] labels={"−","Весь маршрут","+"};for(int i=0;i<3;i++){final int index=i;Button b=new Button(this);b.setText(labels[i]);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackground(shape(SURFACE,BLUE));row.addView(b,new LinearLayout.LayoutParams(0,dp(48),i==1?2:1));b.setOnClickListener(x->{if(index==1)v.fit();else v.zoom(index==0?-1:1);});}
-        if(v==outdoorMap)button("Следить за движением",BLUE,v::follow);
+        if(v==outdoorMap){
+            compactRow(new String[]{"Следить за движением",streetsEnabled()?"Выключить улицы":"Включить улицы"},
+                new Runnable[]{v::follow,()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
+        }
     }
     private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.startsWith("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions(this);}}
@@ -1469,7 +1478,7 @@ public class MainActivity extends Activity {
             outdoorStatus=text(outdoor.status(),12,MUTED,false);
             if(skiing){button("Каденс лыж • ручной замер",BLUE,this::measureSkiCadence);text("Посчитай полные циклы одинакового хода за 30 секунд. Шагомер телефона не измеряет лыжные циклы. Ручной замер не является текущим показанием.",13,MUTED,false);}if(session)button("Километры и время",BLUE,this::showLiveSplits);
             if(runDashboard)button("Настройки GPS",BLUE,this::openGpsSettings);
-            compactRow(new String[]{"Геолокация и шагомер",streetsEnabled()?"Карта: включена":"Карта: выключена"},new Runnable[]{()->outdoor.requestPermissions(this),()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
+            button("Геолокация и шагомер",BLUE,()->outdoor.requestPermissions(this));
             text("Карта улиц загружается через интернет. Маршрут сохраняется на телефоне. Свободный бег и лыжи могут записываться в фоне при активной службе Android. Интервалы и другие виды спорта при сворачивании приостанавливаются.",12,MUTED,false);
         });
     }
@@ -1723,7 +1732,7 @@ public class MainActivity extends Activity {
         page=3;begin();catalogToolbar(this::showSports);heading(fitness?"ФИТНЕС 40+":"ТРЕНАЖЁРНЫЙ ЗАЛ","Готовые комплексы • 4 на странице");
         compactRow(new String[]{fitness?"Зал":"✓ Зал",fitness?"✓ Фитнес":"Фитнес"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
         int start=fitness?25:17,end=fitness?28:25,pages=(end-start+3)/4,current=Math.max(0,Math.min(pages-1,requested));
-        for(int i=start+current*4;i<Math.min(end,start+current*4+4);i++){final int id=i;inPanel(BLUE,()->{text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнения • регулируемый круг",14,MUTED,false);preview(ExerciseMedia.find(guidePlans[id][0]),122,()->showGymOverview(id,fitness,current));button("Состав и старт",YELLOW,()->showGymOverview(id,fitness,current));});}
+        for(int i=start+current*4;i<Math.min(end,start+current*4+4);i++){final int id=i;inPanel(BLUE,()->{text(guideNames[id],19,WHITE,true);text("Упражнений • "+guidePlans[id].length+"   •   регулируемый круг",14,MUTED,false);preview(ExerciseMedia.find(guidePlans[id][0]),122,()->showGymOverview(id,fitness,current));button("Состав и старт",YELLOW,()->showGymOverview(id,fitness,current));});}
         if(pages>1)compactRow(new String[]{"‹ Назад",(current+1)+" / "+pages,"Далее ›"},new Runnable[]{()->showGymFitness(fitness,current-1),()->{},()->showGymFitness(fitness,current+1)});
         if(!fitness)button("Техника упражнений в зале",BLUE,()->showExerciseCategory("Зал",()->showGymFitness(false,current),0));
         button("Все тренировки",BLUE,this::showSports);softenNewScreen();
@@ -1744,7 +1753,7 @@ public class MainActivity extends Activity {
         compactRow(new String[]{"Зал","Фитнес"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
         text("ПРОГРАММЫ • "+(current+1)+" / "+pages,17,BLUE,true);
         for(int p=current*perPage;p<Math.min(ids.size(),(current+1)*perPage);p++){final int id=ids.get(p);inPanel(id==1?MAGENTA:BLUE,()->{
-            text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнений • "+(id>=3?"настраиваемый круг":id==1?"3 подхода":"2 подхода"),13,MUTED,false);
+            text(guideNames[id],19,WHITE,true);text("Упражнений • "+guidePlans[id].length+"   •   "+(id>=3?"настраиваемый круг":id==1?"3 подхода":"2 подхода"),13,MUTED,false);
             preview(ExerciseMedia.find(guidePlans[id][0]),122,()->showGuideOverview(id,current));
             button("Открыть программу",YELLOW,()->showGuideOverview(id,current));
         });}
