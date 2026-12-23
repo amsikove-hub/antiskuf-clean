@@ -22,8 +22,8 @@ jobs:
           javac -encoding UTF-8 -d /tmp/antiskuf-tests AntiskufClean/app/src/main/java/com/antiskuf/app/{WorkoutLogic,NutritionData,FitnessData,CoachData,LapData,BackupRules,FrameTiming,AssistantLogic,CatalogNavigation,RunMetrics,CustomLogic}.java AntiskufClean/tests/LogicTest.java
           java -cp /tmp/antiskuf-tests com.antiskuf.app.LogicTest
       - run: gradle -p AntiskufClean :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ANTISKUF-APK
-          path: AntiskufClean/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+      - name: Verify code-only build is not a personal release
+        run: |
+          echo "::notice::Code-only CI check. The public repository intentionally excludes private family photos and exercise artwork."
+          echo "## ANTISKUF: code-only verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "No installable personal update is published by this workflow. A personal release must include the approved media pack and use the existing personal signing key." >> "$GITHUB_STEP_SUMMARY"
