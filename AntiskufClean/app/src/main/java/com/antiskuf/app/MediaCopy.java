@@ -14,7 +14,7 @@ final class MediaCopy {
             for (ZipEntry e; (e=zip.getNextEntry())!=null;) {
                 if (++entries>30000) throw new IOException();
                 String path=e.getName().replaceFirst("^assets/","");
-                boolean keep=path.matches("(personal|frames|smooth|original_smooth|motion|timing|food)/([a-zA-Z0-9_-]+/)?[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp|gif|txt)");
+                boolean keep=path.matches("(personal|frames|smooth|approved_motion|photo_motion|verified_motion|original_smooth|motion|timing|food)/([a-zA-Z0-9_-]+/)?[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp|gif|txt)");
                 File file=new File(stage,path);
                 if(keep && (++files>5000 || file.exists() || (!file.getParentFile().isDirectory() && !file.getParentFile().mkdirs()))) throw new IOException();
                 long length=0;
@@ -29,7 +29,7 @@ final class MediaCopy {
                 if(!keep)continue;
                 if(length==0) throw new IOException();
                 if(path.startsWith("personal/")&&!path.endsWith(".txt"))photos++;
-                if(path.matches("(frames|smooth|original_smooth)/[^/]+/0.jpg"))exercises.add(path.split("/")[1]);
+                if(path.matches("(frames|smooth|approved_motion|photo_motion|verified_motion|original_smooth)/[^/]+/0.jpg"))exercises.add(path.split("/")[1]);
                 if(path.matches("motion/[^/]+[.]gif"))exercises.add(path.substring(7,path.length()-4));
             }
         }

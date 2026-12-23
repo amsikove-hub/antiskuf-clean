@@ -1404,7 +1404,7 @@ public class MainActivity extends Activity {
             new Thread(()->{
                 java.util.Set<String> ids=new java.util.HashSet<>();
                 for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){
-                    if(assetExists("frames/"+item.id+"/0.jpg")||assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif"))ids.add(item.id);
+                    if(hasExerciseMotion(item))ids.add(item.id);
                 }
                 runOnUiThread(()->{
                     if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Медиатека").setMessage("Найдено упражнений с кадрами или GIF: "+ids.size()+". Проверено наличие файлов, без оценки качества движений.").setPositiveButton("Закрыть",null).show();

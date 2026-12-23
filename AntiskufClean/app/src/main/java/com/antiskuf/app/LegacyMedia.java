@@ -8,7 +8,7 @@ import java.security.MessageDigest;
 
 final class LegacyMedia {
     private static volatile Resources source;
-    private static final String[] MEDIA={"personal","frames","smooth","original_smooth","motion","timing","food"};
+    private static final String[] MEDIA={"personal","frames","smooth","original_smooth","approved_motion","photo_motion","verified_motion","motion","timing","food"};
     private static File saved(Context c){return new File(c.getFilesDir(),c.getSharedPreferences("media",0).getString("dir","migrated_media"));}
     static synchronized String copy(Context c, android.net.Uri uri) throws Exception {
         File stage=java.nio.file.Files.createTempDirectory(c.getFilesDir().toPath(),"pack").toFile();
@@ -53,7 +53,7 @@ final class LegacyMedia {
     }
     static InputStream open(Context context, String path) throws IOException {
         // New approved assets must never be shadowed by old media.
-        if(path.startsWith("verified_motion/"))return context.getAssets().open(path);
+        if(path.startsWith("verified_motion/")||path.startsWith("approved_motion/")||path.startsWith("photo_motion/")){try{return context.getAssets().open(path);}catch(IOException missing){}}
         if(!path.contains("..")&&!path.startsWith("/")){
             File local=new File(saved(context),path);
             if(local.isFile())return new FileInputStream(local);
