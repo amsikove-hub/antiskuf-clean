@@ -15,6 +15,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.antiskuf.app.personal'
+        manifestPlaceholders = [appLabel: 'АНТИСКУФ']
         minSdk 26
         targetSdk 34
         versionCode 32
@@ -38,6 +39,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (providers.gradleProperty('migrationBuild').orNull == 'true') {
+                applicationIdSuffix '.migration'
+                manifestPlaceholders = [appLabel: 'АНТИСКУФ 0.30']
+            }
+        }
         release {
             if (signingConfigs.findByName('personal') != null) {
                 signingConfig signingConfigs.personal

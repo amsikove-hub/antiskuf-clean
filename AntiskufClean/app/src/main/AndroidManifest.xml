@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
-    <application android:allowBackup="false" android:label="АНТИСКУФ" android:icon="@drawable/logo" android:theme="@style/AppTheme" android:supportsRtl="true">
+    <application android:allowBackup="false" android:label="${appLabel}" android:icon="@drawable/logo" android:theme="@style/AppTheme" android:supportsRtl="true">
         <service android:name=".RunService" android:exported="false" android:foregroundServiceType="location" />
         <activity android:name=".LiveCoachActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".MainActivity" android:exported="true">

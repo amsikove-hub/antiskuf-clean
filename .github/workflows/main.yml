@@ -27,3 +27,18 @@ jobs:
           echo "::notice::Code-only CI check. The public repository intentionally excludes private family photos and exercise artwork."
           echo "## ANTISKUF: code-only verification" >> "$GITHUB_STEP_SUMMARY"
           echo "No installable personal update is published by this workflow. A personal release must include the approved media pack and use the existing personal signing key." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare separate-install code package for offline personal assembly
+        run: |
+          gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
+          mkdir -p /tmp/antiskuf-migration
+          cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk /tmp/antiskuf-migration/code-only.apk
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          cp "$BUILD_TOOLS/zipalign" /tmp/antiskuf-migration/
+          cp "$BUILD_TOOLS/lib/apksigner.jar" /tmp/antiskuf-migration/
+          echo "Code only; no photos or signing keys. Not a personal release. Add verified private artwork offline and sign before installing." > /tmp/antiskuf-migration/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-assembly-inputs-not-for-installation
+          path: /tmp/antiskuf-migration/
+          retention-days: 1
