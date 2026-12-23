@@ -1,0 +1,1 @@
+Variable source frame timing, frame step controls, half speed, optional reviewed motion interpolation with source mode, and recorded session effort used to suggest reduced load. Original family artwork and media retained; new interpolation is not recorded video.

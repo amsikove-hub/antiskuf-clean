@@ -9,4 +9,6 @@ final class CoachData {
  static int estimatedSeconds(int stations,int rounds,int rest){return 480+stations*rounds*45+(stations-1)*rounds*rest+(rounds-1)*180;}
  static int rounds(int time,int recovery,int stations,int rest){if(recovery!=0)return 1;int budget=time<=0?900:time==1?1500:2400;int rounds=1;while(rounds<3&&estimatedSeconds(stations,rounds+1,rest)<=budget)rounds++;return rounds;}
  static int rest(int goal,int recovery){return recovery!=0?120:goal==1?120:goal==2?75:90;}
+ static int effortTarget(int target,int effort){return effort==3?Math.max(1,(int)Math.floor(target*.75)):target;}
+ static int effortRounds(int rounds,int effort){return effort==3?1:rounds;}
 }

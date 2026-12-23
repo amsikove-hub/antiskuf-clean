@@ -79,10 +79,34 @@ final class ExerciseMedia {
  };
  static Item find(String n){for(Item x:ITEMS)if(x.name.equals(n))return x;return null;}
  static final class Player extends View{
- private final Movie movie;private final java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();private final Paint paint=new Paint(3);private long last;private float elapsed;private boolean playing=true,slow=false;
- Player(Context c,String id){super(c);Movie m=null;try(InputStream in=c.getAssets().open("motion/"+id+".gif")){m=Movie.decodeStream(in);}catch(Exception ignored){}movie=m;for(int i=0;i<24;i++){try(InputStream in=c.getAssets().open("frames/"+id+"/"+i+".jpg")){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null)frames.add(b);}catch(Exception e){break;}}setLayerType(View.LAYER_TYPE_SOFTWARE,null);setContentDescription("Анимация упражнения");}
+ private final String id;private final java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();private final Paint paint=new Paint(3);
+ private Movie movie;private FrameTiming timing;private long last;private double elapsed;private boolean playing=true,slow=false,smooth=false,canSmooth=false;
+ Player(Context c,String id){super(c);this.id=id;try(InputStream in=c.getAssets().open("smooth/"+id+"/timing.txt")){canSmooth=true;}catch(Exception ignored){}load(canSmooth);setContentDescription("Анимация упражнения");}
+ boolean hasSmooth(){return canSmooth;}
+ boolean hasFrames(){return !frames.isEmpty();}
+ private void load(boolean preferSmooth){
+  frames.clear();movie=null;timing=null;smooth=preferSmooth;
+  String folder=(smooth?"smooth/":"frames/")+id+"/";
+  for(int i=0;i<96;i++){try(InputStream in=getContext().getAssets().open(folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.RGB_565;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;frames.add(b);}catch(Exception ex){break;}}
+  if(frames.isEmpty()&&smooth){canSmooth=false;load(false);return;}
+  if(!frames.isEmpty()){
+   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getContext().getAssets().open(smooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){timing=FrameTiming.parse(in.readLine(),in.readLine(),frames.size());}catch(Exception ex){if(smooth){canSmooth=false;load(false);return;}timing=FrameTiming.uniform(frames.size(),frames.size()>=10?150:frames.size()>=8?220:300);}
+   setLayerType(View.LAYER_TYPE_NONE,null);
+  }else{try(InputStream in=getContext().getAssets().open("motion/"+id+".gif")){movie=Movie.decodeStream(in);}catch(Exception ignored){}setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+  elapsed=0;last=0;invalidate();
+ }
  void toggle(){playing=!playing;last=0;invalidate();}
  void speed(){slow=!slow;last=0;invalidate();}
- @Override protected void onDraw(Canvas c){super.onDraw(c);c.drawColor(0xff101024);if(frames.isEmpty()&&(movie==null||movie.width()<=0))return;long now=SystemClock.uptimeMillis();if(playing&&last!=0)elapsed+=Math.min(now-last,100)*(slow?.45f:1f);last=now;if(!frames.isEmpty()){int frameTime=frames.size()>=10?150:frames.size()>=8?220:300;Bitmap b=frames.get((int)(elapsed/frameTime)%frames.size());float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;c.drawBitmap(b,null,new RectF(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale),paint);if(playing&&isShown())postInvalidateDelayed(33);return;}movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&isShown())postInvalidateDelayed(33);}
+ void mode(){if(!canSmooth)return;load(!smooth);}
+ void step(int delta){if(timing==null)return;playing=false;last=0;int next=timing.step(timing.index((long)elapsed),delta);elapsed=timing.starts[next];invalidate();}
+ @Override protected void onAttachedToWindow(){super.onAttachedToWindow();last=0;invalidate();}
+ @Override protected void onDetachedFromWindow(){last=0;super.onDetachedFromWindow();}
+ @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);last=0;if(visibility==VISIBLE)invalidate();}
+ @Override protected void onDraw(Canvas c){
+  super.onDraw(c);c.drawColor(0xff101024);if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0))return;
+  long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;if(playing&&last!=0)elapsed+=Math.max(0,now-last)*speed;last=now;
+  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;c.drawBitmap(b,null,new RectF(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale),paint);if(playing&&isShown())postInvalidateDelayed(Math.max(8,(long)Math.ceil(timing.delay((long)elapsed)/speed)));return;}
+  movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&isShown())postInvalidateDelayed(33);
+ }
  }
 }

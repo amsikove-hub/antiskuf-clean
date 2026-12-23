@@ -339,7 +339,8 @@ public class MainActivity extends Activity {
         int id=CoachData.plan(equipment,p,d,u);
         int[] targets=id==3?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:id==7?new int[]{CoachData.target(p,new int[]{0,0},false),CoachData.target(u,new int[]{0,0},false),6,8}:id==6?new int[]{5,6,6,4,8}:new int[]{3,4,6,6};
         if(state==1)for(int i=0;i<targets.length;i++)targets[i]=Math.max(1,targets[i]/2);
-        int rest=CoachData.rest(goal,state),rounds=CoachData.rounds(time,state,targets.length,rest);
+        int lastEffort=latestEffort(guideNames[id]);if(lastEffort==3){for(int i=0;i<targets.length;i++)targets[i]=CoachData.effortTarget(targets[i],lastEffort);text("Последняя аналогичная тренировка была тяжёлой. Предлагаю облегчённый вариант.",15,YELLOW,true);}
+        int rest=CoachData.rest(goal,state),rounds=CoachData.effortRounds(CoachData.rounds(time,state,targets.length,rest),lastEffort);
         text(guideNames[id],23,YELLOW,true);text("Кругов: "+rounds+" • отдых "+rest+" с • между кругами 180 с",16,BLUE,true);
         int estimate=(CoachData.estimatedSeconds(targets.length,rounds,rest)+59)/60;text("Ориентировочно "+estimate+" мин с разминкой и заминкой. Фактическое время зависит от темпа. Если времени мало, сократи число упражнений, а не разминку или отдых.",14,MUTED,false);
         for(int i=0;i<targets.length;i++){final String name=guidePlans[id][i];final ExerciseMedia.Item item=ExerciseMedia.find(name);final int count=targets[i];inPanel(BLUE,()->{text(name+" — "+count+" повт.",17,WHITE,true);if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(130)));}if(item!=null)button("Техника упражнения",BLUE,()->showExercise(item));});}
@@ -408,10 +409,13 @@ public class MainActivity extends Activity {
         if(item==null)return;
         if(!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
             if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
-            text("Для этого упражнения пока доступен только текстовый разбор техники.",14,MUTED,false);return;
+            text(assetExists("motion/"+item.id+".jpg")?"Пока доступна иллюстрация и текстовый разбор техники.":"Пока доступен текстовый разбор техники.",14,MUTED,false);return;
         }
         ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
-        button("Пауза / продолжить",BLUE,player::toggle);button("Замедлить / восстановить скорость",PURPLE,player::speed);
+        compactRow(new String[]{"Пауза / пуск","Скорость ½ / 1×"},new Runnable[]{player::toggle,player::speed});
+        if(player.hasFrames())compactRow(new String[]{"‹ Кадр","Кадр ›"},new Runnable[]{()->player.step(-1),()->player.step(1)});
+        if(player.hasSmooth()){button("Плавные / исходные кадры",BLUE,player::mode);text("Плавный режим использует промежуточные расчётные кадры. Для изучения точной позы переключись на исходные фазы.",13,MUTED,false);}
+        else text("Учебные фазы движения. Можно остановить анимацию и рассмотреть кадр.",13,MUTED,false);
     }
     private void showExercise(ExerciseMedia.Item item){
         if(item==null){showExercises();return;}
@@ -440,7 +444,20 @@ public class MainActivity extends Activity {
             button("Источник цитаты",BLUE,()->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(q.url)));}catch(Exception e){Toast.makeText(this,"Не удалось открыть источник",Toast.LENGTH_SHORT).show();}});
         });
     }
+    private int latestEffort(String name){
+        JSONArray a=history();long now=System.currentTimeMillis();for(int i=0;i<a.length();i++){JSONObject j=a.optJSONObject(i);if(j==null||!name.equals(j.optString("sport")))continue;long age=now-j.optLong("date",0);if(age<0||age>14L*86400000)return 0;return j.optInt("effort",0);}return 0;
+    }
+    private void saveEffort(JSONObject item,int rating){
+        try{JSONArray a=history();long date=item.optLong("date",-1);int number=item.optInt("motivation_number",-1);for(int i=0;i<a.length();i++){JSONObject row=a.optJSONObject(i);if(row==null||row.optLong("date",-2)!=date||row.optInt("motivation_number",-2)!=number)continue;row.put("effort",rating);if(!prefs.edit().putString("history",a.toString()).commit())throw new java.io.IOException();Toast.makeText(this,"Оценка сохранена",Toast.LENGTH_SHORT).show();showAchievement(row);return;}throw new java.io.IOException();
+        }catch(Exception ex){Toast.makeText(this,"Не удалось сохранить оценку",Toast.LENGTH_SHORT).show();}
+    }
+    private void addEffortCard(JSONObject j){
+        if(j==null)return;
+        inPanel(PURPLE,()->{text("КАК ПРОШЛА ТРЕНИРОВКА?",18,BLUE,true);int rating=j.optInt("effort",0);text(rating==1?"Твоя оценка: легко":rating==2?"Твоя оценка: умеренно":rating==3?"Твоя оценка: тяжело":"Отметь субъективную нагрузку",16,WHITE,false);
+            compactRow(new String[]{"Легко","Умеренно","Тяжело"},new Runnable[]{()->saveEffort(j,1),()->saveEffort(j,2),()->saveEffort(j,3)});text("Если аналогичная тренировка была тяжёлой, тренер предложит облегчённую нагрузку. При боли, необычной одышке или головокружении остановись и оцени самочувствие.",13,MUTED,false);});
+    }
     private void addAchievement(JSONObject j){
+        addEffortCard(j);
         int n=j.optInt("motivation_number",0);long date=j.optLong("date",0);int seed=n>0?n:(int)(date/86400000L);
         inPanel(YELLOW,()->{text("♛ ТЫ СДЕЛАЛ ЭТО!",30,YELLOW,true);
             text(n>0?"СОХРАНЁННАЯ ТРЕНИРОВКА № "+n:"СОХРАНЁННАЯ ТРЕНИРОВКА",14,BLUE,true);
