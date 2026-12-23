@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     private PulseGraph graph;
     private static final int MAGENTA=0xffff4ddb;
     private static final String[] SPORTS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Фитнес","Бокс","Сноуборд","Восстановление"};
-    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45, PICK_BODY_PHOTO=46, PICK_DIARY_BEFORE=47, PICK_DIARY_AFTER=48;
+    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45, PICK_BODY_PHOTO=46, PICK_DIARY_BEFORE=47, PICK_DIARY_AFTER=48, EXPORT_CARD=49;
     private Bitmap avatar;
     private OutdoorTracker outdoor;
     private TextView outdoorStats,outdoorStatus;
@@ -702,11 +702,43 @@ public class MainActivity extends Activity {
     private void addLatestAchievement(){
         JSONObject j=history().optJSONObject(0);if(j!=null)addAchievement(j);
     }
+    private Bitmap pendingCard;
+    private boolean pendingCardShare,exportBusy;
+    private void previewCard(JSONObject result,String caption,String author){
+        Bitmap art=assetBitmap("personal/face.jpg");if(art==null)art=localBitmap("face.jpg");if(art==null)art=assetBitmap("personal/motivation.jpg");
+        String title=result==null?"МОТИВАЦИЯ":result.optString("sport","Тренировка");
+        ArrayList<String> metrics=new ArrayList<>();
+        if(result!=null){
+            metrics.add("Время  "+formatTime(Math.max(0,result.optLong("duration"))));
+            JSONObject o=result.optJSONObject("outdoor");if(o!=null){double m=o.optDouble("meters",0);long d=result.optLong("duration");if(o.optBoolean("gps")&&Double.isFinite(m)&&m>0){metrics.add(String.format(Locale.ROOT,"Дистанция  %.2f км",m/1000));if(m>=50&&d>0)metrics.add("Темп  "+WorkoutLogic.pace(d/m)+" мин/км");}}
+            if(result.has("sets"))metrics.add("Подходы  "+result.optInt("sets")+"  •  Повторения  "+result.optInt("reps"));
+            if(result.optInt("avg")>0)metrics.add("Средний пульс  "+result.optInt("avg")+" уд/мин");
+        }
+        long date=result==null?System.currentTimeMillis():result.optLong("date",System.currentTimeMillis());
+        Bitmap card=StatusCard.render(art,title,metrics,caption,author,new java.text.SimpleDateFormat("dd.MM.yyyy",Locale.ROOT).format(new java.util.Date(date)));
+        ImageView image=new ImageView(this);image.setImageBitmap(card);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setMaxHeight(dp(440));image.setContentDescription("Предпросмотр карточки для статуса");
+        new AlertDialog.Builder(this).setTitle("Карточка АНТИСКУФ").setView(image).setNegativeButton("Закрыть",null).setPositiveButton("В галерею",(d,w)->exportCard(card,false)).setNeutralButton("Поделиться",(d,w)->exportCard(card,true)).show();
+    }
+    private void exportCard(Bitmap card,boolean share){
+        if(exportBusy)return;
+        if(Build.VERSION.SDK_INT<29){pendingCard=card;pendingCardShare=share;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/png").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"ANTISKUF-"+System.currentTimeMillis()+".png");try{startActivityForResult(i,EXPORT_CARD);}catch(Exception e){pendingCard=null;Toast.makeText(this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();}return;}
+        exportBusy=true;new Thread(()->{
+            Uri uri=null;try{
+                android.content.ContentValues values=new android.content.ContentValues();values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"ANTISKUF-"+System.currentTimeMillis()+".png");values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,"Pictures/ANTISKUF");values.put(android.provider.MediaStore.Images.Media.IS_PENDING,1);
+                uri=getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(uri==null)throw new java.io.IOException();
+                writeCard(uri,card);values.clear();values.put(android.provider.MediaStore.Images.Media.IS_PENDING,0);if(getContentResolver().update(uri,values,null,null)<=0)throw new java.io.IOException();
+                final Uri saved=uri;runOnUiThread(()->{exportBusy=false;if(!isFinishing()&&!isDestroyed()){Toast.makeText(this,"Карточка сохранена в галерее",Toast.LENGTH_SHORT).show();if(share)shareCard(saved);}});
+            }catch(Exception e){if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}runOnUiThread(()->{exportBusy=false;if(!isFinishing())Toast.makeText(this,"Не удалось сохранить карточку",Toast.LENGTH_LONG).show();});}
+        },"antiskuf-card-export").start();
+    }
+    private void writeCard(Uri uri,Bitmap card)throws java.io.IOException{try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null||!card.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();}}
+    private void shareCard(Uri uri){try{Intent i=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.setClipData(android.content.ClipData.newRawUri("АНТИСКУФ",uri));startActivity(Intent.createChooser(i,"Поделиться карточкой"));}catch(Exception e){Toast.makeText(this,"Карточка сохранена, но не удалось открыть отправку",Toast.LENGTH_LONG).show();}}
     private void quoteCard(MotivationData.Quote q){
         inPanel(MAGENTA,()->{
             text("СЛОВА, КОТОРЫЕ ОСТАЮТСЯ",14,BLUE,true);
             text("«"+q.ru+"»",23,WHITE,true);text(q.author,17,YELLOW,true);
             text(q.origin,13,MUTED,false);text("Перевод на русский язык",12,MUTED,false);
+            button("Сохранить цитату • статус",YELLOW,()->previewCard(null,"«"+q.ru+"»",q.author+" • "+q.origin));
             button("Источник цитаты",BLUE,()->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(q.url)));}catch(Exception e){Toast.makeText(this,"Не удалось открыть источник",Toast.LENGTH_SHORT).show();}});
         });
     }
@@ -734,6 +766,7 @@ public class MainActivity extends Activity {
             text(MotivationData.article(j.optString("sport"),seed),17,WHITE,false);
             text(MotivationData.closing(seed),18,YELLOW,true);
         });
+        button("КАРТОЧКА РЕЗУЛЬТАТА • сохранить / поделиться",YELLOW,()->previewCard(j,MotivationData.closing(seed),"АНТИСКУФ"));
         quoteCard(MotivationData.quote(seed));
         button("Вся мотивация",PURPLE,this::showMotivation);
     }
@@ -746,6 +779,7 @@ public class MainActivity extends Activity {
     private void showMotivation(){
         page=3;begin();heading("МОТИВАЦИЯ","Дисциплина • характер • движение");navBar(3);
         addMotivationPoster();
+        button("МОТИВАЦИЯ • сохранить картинку",YELLOW,()->previewCard(null,"Поставь цель и двигайся к ней!","АНТИСКУФ"));
         JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
         for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
         final long total=week;final int done=recent;
@@ -753,7 +787,7 @@ public class MainActivity extends Activity {
         if(all.length()>0)button("Последняя победа",YELLOW,()->showAchievement(all.optJSONObject(0)));
         int today=(int)(now/86400000L);quoteCard(MotivationData.quote(today));
         text("МОТИВАЦИОННЫЕ СТАТЬИ",20,BLUE,true);
-        for(String topic:MotivationData.TOPICS){button(MotivationData.title(topic),PURPLE,()->{page=3;begin();heading(MotivationData.title(topic),"АНТИСКУФ • собственный текст");addMotivationPoster();text(MotivationData.article(topic,today),19,WHITE,false);text(MotivationData.closing(today),18,YELLOW,true);button("К мотивации",YELLOW,this::showMotivation);});}
+        for(String topic:MotivationData.TOPICS){button(MotivationData.title(topic),PURPLE,()->{page=3;begin();heading(MotivationData.title(topic),"АНТИСКУФ • собственный текст");addMotivationPoster();text(MotivationData.article(topic,today),19,WHITE,false);text(MotivationData.closing(today),18,YELLOW,true);button("Сохранить мотивацию",YELLOW,()->previewCard(null,MotivationData.closing(today),"АНТИСКУФ"));button("К мотивации",YELLOW,this::showMotivation);});}
         button("Цитаты спортсменов и писателей",BLUE,()->{page=3;begin();heading("ЦИТАТЫ","С указанием источника");for(MotivationData.Quote q:MotivationData.QUOTES)quoteCard(q);button("К мотивации",YELLOW,this::showMotivation);});
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
@@ -762,7 +796,7 @@ public class MainActivity extends Activity {
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
-        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);if(item.has("rounds"))text("Круги: "+item.optInt("rounds")+" / "+item.optInt("planned_rounds"),15,YELLOW,true);if(item.has("exercise_log"))button("Все подходы и повторения",BLUE,()->showSetLog(item));button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
+        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);if(item.has("rounds"))text("Круги: "+item.optInt("rounds")+" / "+item.optInt("planned_rounds"),15,YELLOW,true);if(item.has("exercise_log"))button("Все подходы и повторения",BLUE,()->showSetLog(item));button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));button("Карточка результата",BLUE,()->previewCard(item,MotivationData.closing(item.optInt("motivation_number",0)),"АНТИСКУФ"));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
         button("На главную",YELLOW,this::showHome);
     }
     private void showExerciseProgress(){
@@ -1175,6 +1209,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==EXPORT_CARD){Bitmap card=pendingCard;boolean share=pendingCardShare;pendingCard=null;pendingCardShare=false;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&card!=null){try{writeCard(data.getData(),card);Toast.makeText(this,"Карточка сохранена",Toast.LENGTH_SHORT).show();if(share)shareCard(data.getData());}catch(Exception e){Toast.makeText(this,"Не удалось сохранить карточку",Toast.LENGTH_LONG).show();}}return;}
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         if(request==PICK_BODY_PHOTO){analyzeBodyPhoto(data.getData());return;}
         if(request==PICK_DIARY_BEFORE||request==PICK_DIARY_AFTER){String key=request==PICK_DIARY_BEFORE?"diary_before":"diary_after";try{getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);prefs.edit().putString(key,data.getData().toString()).putString(key+"_date",today()).apply();}catch(Exception e){Toast.makeText(this,"Не удалось получить доступ к фото",Toast.LENGTH_LONG).show();}showPhotoDiary();return;}
