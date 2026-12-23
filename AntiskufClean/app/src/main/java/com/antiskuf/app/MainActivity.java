@@ -57,7 +57,8 @@ public class MainActivity extends Activity {
     private static final int BLUE = Color.rgb(52,185,255), PURPLE = Color.rgb(184,143,255);
     private static final int YELLOW = Color.rgb(237,228,77), WHITE = Color.rgb(247,246,255);
     private static final int MUTED = Color.rgb(180,177,200);
-    private LinearLayout content;
+    private LinearLayout content,shell;
+    private boolean homeNav;
     private TextView clock, heart, heartStatus;
     private LinearLayout devices;
     private SharedPreferences prefs;
@@ -140,20 +141,20 @@ public class MainActivity extends Activity {
     }
     private void begin() {
         clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(BG);
-        content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(16),dp(16),dp(16),dp(24));
-        scroll.addView(content); setContentView(scroll);
+        shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff11132a,0xff080911,0xff200e32}));homeNav=false;
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(10),dp(8),dp(10),dp(12));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(shell);
     }
     private TextView text(String label, int size, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(label); t.setTextSize(size); t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        t.setPadding(0,dp(6),0,dp(6)); content.addView(t); return t;
+        t.setPadding(0,dp(4),0,dp(4)); content.addView(t); return t;
     }
     private void button(String label, int color, Runnable action) {
-        Button b = new Button(this); b.setAllCaps(false); b.setText(label); b.setTextSize(17); b.setTextColor(color);
-        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL); b.setMinHeight(dp(60)); b.setPadding(dp(12),dp(8),dp(12),dp(8)); b.setBackground(shape(SURFACE,color));
+        Button b = new Button(this); b.setAllCaps(false); b.setText(label); b.setTextSize(16); b.setTextColor(color);
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL); b.setMinHeight(dp(48)); b.setPadding(dp(10),dp(6),dp(10),dp(6)); b.setBackground(shape(SURFACE,color));
         if(color==YELLOW){GradientDrawable actionBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xfffff477,0xffe6c928});actionBg.setCornerRadius(dp(18)); b.setBackground(actionBg);b.setTextColor(BG);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,dp(6),0,dp(6)); content.addView(b,p);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,dp(4),0,dp(4)); content.addView(b,p);
         b.setSoundEffectsEnabled(prefs.getBoolean("sound",true));
         b.setHapticFeedbackEnabled(prefs.getBoolean("vibration",true));
         b.setOnClickListener(v -> {
@@ -162,56 +163,67 @@ public class MainActivity extends Activity {
         });
     }
     private void heading(String title,String subtitle){
-        text("♛  АНТИСКУФ",32,BLUE,true); text(title,26,WHITE,true);
+        TextView brand=text("♛  АНТИСКУФ",19,YELLOW,true);brand.setShadowLayer(dp(4),0,0,MAGENTA);text(title,25,WHITE,true);
         if(!subtitle.isEmpty())text(subtitle,15,MUTED,false);
     }
     private LinearLayout panel(int accent){
-        LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);p.setPadding(dp(14),dp(12),dp(14),dp(12));p.setBackground(shape(SURFACE,accent));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,dp(8));content.addView(p,lp);return p;
+        LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);p.setPadding(dp(10),dp(8),dp(10),dp(8));p.setBackground(shape(SURFACE,accent));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(5),0,dp(5));content.addView(p,lp);return p;
     }
     private void inPanel(int accent,Runnable draw){LinearLayout previous=content;content=panel(accent);draw.run();content=previous;}
     private String today(){return new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new java.util.Date());}
     private String planKey(int i){return "plan_"+today()+"_"+i;}
     private int done(){int n=0;for(int i=0;i<5;i++)if(prefs.getBoolean(planKey(i),false))n++;return n;}
-    private void showHome(){
-        page=0;begin();
-        inPanel(BLUE,()->{
-            TextView brand=text("♛ АНТИСКУФ",36,YELLOW,true);brand.setShadowLayer(dp(9),0,0,MAGENTA);
-            text("После 40 — жизнь только начинается!",24,WHITE,true);
-            if(packReady())showLocalPhoto("cover.jpg");else if(prefs.contains("home"))showPhoto("home");
-            text("ДВИГАЙСЯ. ТРЕНИРУЙСЯ. МОЛОДЕЙ!",16,BLUE,true);
-        });
-        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showGuidePlans();});
-        button("Упражнения • видео и техника",BLUE,this::showExercises);
-        button("БЕГ • техника и программы",YELLOW,this::showRunning);
-        button("ЛЫЖИ • техника и планы",BLUE,this::showSki);
-        button("Моя тренированность • МПК",PURPLE,this::showFitness);
-        button("МОТИВАЦИЯ • МОИ ПОБЕДЫ",YELLOW,this::showMotivation);
-        addRestControls();
-        inPanel(PURPLE,()->{
-            text("ПЛАН НА СЕГОДНЯ",19,WHITE,true);text(done()*20+"%  •  "+done()+" из 5 действий",27,YELLOW,true);
-            ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(5);p.setProgress(done());p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(12)));
-            button("Открыть план",PURPLE,this::showPlan);
-        });
-        inPanel(BLUE,()->{
-            text("ПУЛЬС В РЕАЛЬНОМ ВРЕМЕНИ",15,BLUE,true);heart=text(monitor.pulseText(),33,WHITE,true);heartStatus=text(monitor.status(),14,MUTED,false);
-            button("Пульсометр • Bluetooth",BLUE,this::showHeart);
-        });
-        button(session?"Продолжить тренировку":"▶  НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(guidedPlan>=0)showGuide();else if(session)showTimer();else showGuidePlans();});
-        text("ВЫБЕРИ СВОЙ СПОРТ",20,WHITE,true);
-        String[] icons={"▥","↗","➜","◎","❄","≈","◆","★","❄","◌"};
-        for(int i=0;i<SPORTS.length;i+=2){
-            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
-            for(int j=i;j<Math.min(i+2,SPORTS.length);j++){final String name=SPORTS[j];Button tile=new Button(this);tile.setAllCaps(false);tile.setText(icons[j]+"  "+name);tile.setTextColor(WHITE);tile.setTextSize(15);tile.setMinHeight(dp(74));tile.setBackground(shape(SURFACE,j%2==0?BLUE:MAGENTA));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(tile,lp);tile.setOnClickListener(v->showSport(name));}
-        }
-        button("Упражнения • техника и мышцы",BLUE,this::showExercises);
-        button("Мой прогресс • дневник",PURPLE,this::showHistory);
-        button("Питание • дневник КБЖУ",BLUE,this::showNutrition);
-        button("Мой профиль • рост, вес, цель",PURPLE,this::showNutritionProfile);
-        button("Привычки • восстановление",PURPLE,this::showHabits);
-        button("Настройки • фото, звук, вибрация",MUTED,this::showSettings);
+    private Bitmap assetBitmap(String path){try(InputStream in=getAssets().open(path)){return BitmapFactory.decodeStream(in);}catch(Exception e){return null;}}
+    private void navBar(int active){
+        if(homeNav||shell==null)return;homeNav=true;LinearLayout row=new LinearLayout(this);row.setPadding(dp(3),dp(4),dp(3),dp(4));row.setBackground(shape(0xff14182a,PURPLE));
+        String[] names={"⌂\nГлавная","▥\nСпорт","▤\nПитание","♜\nМотивация","◉\nПрогресс"};
+        Runnable[] actions={this::showHome,this::showSports,this::showNutrition,this::showMotivation,this::showHistory};
+        for(int i=0;i<names.length;i++){final int id=i;TextView v=new TextView(this);v.setText(names[i]);v.setTextSize(11);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setGravity(Gravity.CENTER);v.setTextColor(active==i?YELLOW:WHITE);v.setBackground(shape(0xff11182a,active==i?YELLOW:0xff344063));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(55),1);lp.setMargins(dp(2),0,dp(2),0);row.addView(v,lp);v.setOnClickListener(x->actions[id].run());}
+        shell.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
-    private void showSports(){page=3;begin();heading("Выбери тренировку","Запись времени и реального пульса");for(String name:SPORTS){ExerciseMedia.Item item=ExerciseMedia.find(name);inPanel(BLUE,()->{if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView img=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}img.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(img,new LinearLayout.LayoutParams(-1,dp(135)));}button(name,YELLOW,()->showSport(name));});}button("На главную",YELLOW,this::showHome);}
+    private void compactRow(String[] labels,Runnable[] actions){
+        LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        for(int i=0;i<labels.length;i++){final int id=i;TextView v=new TextView(this);v.setText(labels[i]);v.setGravity(Gravity.CENTER);v.setTextSize(13);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(i%2==0?BLUE:0xffe6c6ff);v.setBackground(shape(0xff171c35,i%2==0?BLUE:MAGENTA));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(v,lp);v.setOnClickListener(x->actions[id].run());}
+    }
+    private void showHome(){
+        page=0;begin();LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);content.addView(top,new LinearLayout.LayoutParams(-1,-2));
+        TextView crown=new TextView(this);crown.setText("♛ АНТИСКУФ");crown.setTextColor(YELLOW);crown.setTextSize(29);crown.setTypeface(Typeface.create("sans-serif-black",Typeface.ITALIC));crown.setShadowLayer(dp(5),0,0,MAGENTA);top.addView(crown,new LinearLayout.LayoutParams(0,dp(44),1));
+        TextView settings=new TextView(this);settings.setText("⚙");settings.setTextColor(WHITE);settings.setTextSize(25);settings.setGravity(Gravity.CENTER);top.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
+        TextView tagline=text("СПОРТ • ЗДОРОВЬЕ • ХАРАКТЕР 40+",13,BLUE,true);tagline.setGravity(Gravity.CENTER);
+        inPanel(MAGENTA,()->{
+            Bitmap cover=localBitmap("cover.jpg");if(cover!=null){ImageView image=new ImageView(this);image.setImageBitmap(cover);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setContentDescription("Семейная обложка");content.addView(image,new LinearLayout.LayoutParams(-1,dp(290)));}
+            TextView slogan=text("Стань лучшей версией себя!",19,WHITE,true);slogan.setGravity(Gravity.CENTER);
+            button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showGuidePlans();});
+        });
+        compactRow(new String[]{"План дня","МПК / форма","Часы / BLE"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
+        compactRow(new String[]{"Таймер отдыха","Привычки","Мой профиль"},new Runnable[]{this::showRestPage,this::showHabits,this::showNutritionProfile});
+        inPanel(BLUE,()->{text("МОЙ ПРОГРЕСС",16,WHITE,true);text(done()+" из 5 действий сегодня",19,YELLOW,true);ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(5);p.setProgress(done());p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(7)));heart=text(monitor.pulseText(),19,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);});
+        navBar(0);
+    }
+    private void showRestPage(){page=3;begin();heading("ОТДЫХ","Таймер для любой тренировки");addRestControls();button("На главную",YELLOW,this::showHome);}
+    private void sportTile(String title,String sub,String asset,int accent,Runnable action){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(4),dp(4),dp(4));row.setBackground(shape(0xff14192d,accent));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(76));lp.setMargins(0,dp(4),0,dp(4));content.addView(row,lp);
+        LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        TextView t=new TextView(this);t.setText(title);t.setTextSize(19);t.setTextColor(WHITE);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);labels.addView(t);
+        TextView st=new TextView(this);st.setText(sub);st.setTextColor(MUTED);st.setTextSize(12);labels.addView(st);
+        Bitmap b=assetBitmap(asset);if(b!=null){ImageView v=new ImageView(this);v.setImageBitmap(b);v.setScaleType(ImageView.ScaleType.CENTER_CROP);v.setBackground(shape(SURFACE,accent));v.setClipToOutline(true);row.addView(v,new LinearLayout.LayoutParams(dp(114),dp(64)));}
+        row.setContentDescription(title+", "+sub);row.setOnClickListener(v->action.run());
+    }
+    private void showSports(){page=3;begin();heading("ТРЕНИРОВКИ","Твой спорт • твой ритм");
+        sportTile("Турники","Подтягивания и варианты","motion/pull.jpg",MAGENTA,()->showExerciseCategory("Турник"));
+        sportTile("Брусья","Отжимания и пресс","motion/dip.jpg",BLUE,()->showExerciseCategory("Брусья"));
+        sportTile("Бег","Техника, интервалы, GPS","motion/run.jpg",MAGENTA,this::showRunning);
+        sportTile("Ходьба","Дистанция и шаги","motion/walk.jpg",BLUE,()->showSport("Ходьба"));
+        sportTile("Лыжи","Обучение с нуля, 8 недель","motion/skate.jpg",YELLOW,this::showSki);
+        sportTile("Велосипед","Темп, пульс, маршрут","motion/bike.jpg",BLUE,()->showSport("Велосипед"));
+        sportTile("Плавание","Техника и выносливость","motion/swim.jpg",MAGENTA,()->showSport("Плавание"));
+        sportTile("Бокс","Бой с тенью","motion/box.jpg",BLUE,()->showSport("Бокс"));
+        sportTile("Сноуборд","Равновесие","motion/snow.jpg",MAGENTA,()->showSport("Сноуборд"));
+        sportTile("Фитнес","Все группы мышц","motion/push.jpg",BLUE,()->showSport("Фитнес"));
+        sportTile("Восстановление","Лёгкое движение","motion/recovery.jpg",PURPLE,()->showSport("Восстановление"));
+        compactRow(new String[]{"Свободные турники / брусья","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
+    }
     private void showSport(String name){
         page=3;begin();heading(name,"Тренируйся в своём темпе");ExerciseMedia.Item sportItem=ExerciseMedia.find(name);if(sportItem!=null){addMotion(sportItem,250);muscleText(sportItem);text("✓ "+sportItem.good,15,0xff9bf8c2,false);text("✕ "+sportItem.bad,15,0xffff8290,false);}
         String advice;
@@ -306,7 +318,7 @@ public class MainActivity extends Activity {
     }
     private void showAchievement(JSONObject j){page=3;begin();heading("МОЯ ПОБЕДА","Твой результат, твоя история");addAchievement(j);button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);}
     private void showMotivation(){
-        page=3;begin();heading("МОТИВАЦИЯ","Дисциплина • характер • движение");
+        page=3;begin();heading("МОТИВАЦИЯ","Дисциплина • характер • движение");navBar(3);
         if(packReady())showLocalPhoto("face.jpg");
         JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
         for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
@@ -320,7 +332,7 @@ public class MainActivity extends Activity {
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
     private void showHistory(){
-        page=3;begin();heading("Мой прогресс","Реальные сохранённые тренировки на этом телефоне");
+        page=3;begin();heading("Мой прогресс","Реальные сохранённые тренировки на этом телефоне");navBar(4);
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
@@ -778,7 +790,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){Toast.makeText(this,"Не удалось сохранить",Toast.LENGTH_SHORT).show();}
     }
     private void showNutrition(){
-        page=3;begin();heading("ПИТАНИЕ • КБЖУ","Топливо для твоей тренировки");
+        page=3;begin();heading("ПИТАНИЕ • КБЖУ","Топливо для твоей тренировки");navBar(2);
         double[] totals=nutritionTotals(today());int goal=prefs.getInt("nutrition_goal",0);
         inPanel(BLUE,()->{text("СЕГОДНЯ",16,BLUE,true);text(Math.round(totals[0])+" ккал"+(goal>0?" / "+goal:""),35,YELLOW,true);
             if(goal>0){ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(goal);p.setProgress((int)Math.min(goal,totals[0]));p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(12)));}

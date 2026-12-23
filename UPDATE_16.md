@@ -1,0 +1,1 @@
+Compact family home, five bottom tabs, sports photo list, shorter buttons and padding. Preserve all prior screens and functions; no external asset import for personal APK.
