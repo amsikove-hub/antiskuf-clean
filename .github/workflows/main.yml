@@ -17,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test online assistant gateway (mocked upstream, no API key)
+        run: python3 -m unittest discover -s assistant-server -p 'test_*.py' -v
       - name: Test workout transitions, pace, nutrition and fitness calculations
         run: |
           mkdir -p /tmp/antiskuf-tests
