@@ -97,7 +97,7 @@ final class ExerciseMedia {
  private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
  private com.google.mlkit.vision.pose.PoseDetector poseDetector;
  private float[][] poseFrames;
- private boolean guides=true,poseBusy=false;
+ private boolean guides=false,poseBusy=false;
  private int poseEpoch,poseNext;
  private static final int[][] LINKS={{11,13},{13,15},{12,14},{14,16},{11,23},{12,24},{23,25},{25,27},{24,26},{26,28}};
  void toggleGuides(){guides=!guides;if(guides)scanPose();invalidate();}
@@ -148,7 +148,7 @@ final class ExerciseMedia {
   for(int j:new int[]{11,12,13,14,15,16,23,24,25,26,27,28}){int k=j*3;if(q[k+2]>=.85f)c.drawCircle(targetRect.left+q[k]*w,targetRect.top+q[k+1]*h,Math.max(1.6f,w/180f),guidePaint);}
  }
  private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;}
- Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
+ Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"approved_motion","photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
  private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
  boolean hasSmooth(){return canSmooth;}
  boolean hasFrames(){return sourceFrames;}
