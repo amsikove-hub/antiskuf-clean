@@ -38,3 +38,25 @@ jobs:
         with:
           name: ANTISKUF-031-test
           path: ANTISKUF-0.31-test.apk
+      - name: Enable hardware acceleration
+        run: sudo chown $(whoami) /dev/kvm
+      - name: Start app on Android 14
+        timeout-minutes: 8
+        run: |
+          echo "no" > /tmp/avd-answer
+          sdkmanager "system-images;android-34;google_apis;x86_64" "emulator"
+          avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" < /tmp/avd-answer
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          adb wait-for-device
+          until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done
+          adb shell input keyevent 82
+          adb install ANTISKUF-0.31-test.apk
+          adb shell am start -W -n com.antiskuf.app.personal.v031/com.antiskuf.app.MainActivity
+          sleep 8
+          adb shell pidof com.antiskuf.app.personal.v031
+          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031'
+          adb exec-out screencap -p > home.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-home
+          path: home.png
