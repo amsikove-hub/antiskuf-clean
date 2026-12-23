@@ -6,6 +6,7 @@ final class CoachData {
  static boolean lightWeek(int week){return (week+1)%4==0;}
  static int rank(int days){return days>=60?4:days>=30?3:days>=15?2:days>=5?1:0;}
  static int plan(int equipment,int pull,int dip,int push){if(equipment==0)return 6;if(equipment==1)return pull>=5&&push>=5?7:6;if(equipment==2)return pull>=5&&dip>=5&&push>=5?3:4;return 6;}
- static int rounds(int time,int recovery,int plan){return recovery!=0||time<=0?1:time>=2&&(plan==3||plan==7)?2:2;}
- static int rest(int goal,int recovery){return recovery!=0?120:goal==1?120:90;}
+ static int estimatedSeconds(int stations,int rounds,int rest){return 480+stations*rounds*45+(stations-1)*rounds*rest+(rounds-1)*180;}
+ static int rounds(int time,int recovery,int stations,int rest){if(recovery!=0)return 1;int budget=time<=0?900:time==1?1500:2400;int rounds=1;while(rounds<3&&estimatedSeconds(stations,rounds+1,rest)<=budget)rounds++;return rounds;}
+ static int rest(int goal,int recovery){return recovery!=0?120:goal==1?120:goal==2?75:90;}
 }

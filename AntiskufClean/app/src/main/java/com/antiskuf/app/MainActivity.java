@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     private Button guideAction;
     private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"},{"Отжимания от стены","Приседания","Ягодичный мост","Выпады назад","Подъёмы на носки"},{"Подтягивания","Отжимания","Приседания","Подъёмы на носки"}};
     private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом"};
-    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,3,8},{3,6,8,8}};
+    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8}};
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
@@ -337,11 +337,11 @@ public class MainActivity extends Activity {
         int state=recoveryState();if(state==2){text("Отложи тренировку и оцени симптомы. Сегодня приложение не предлагает силовую нагрузку.",20,0xffff8290,true);button("К самочувствию",YELLOW,this::showRecovery);button("Назад",BLUE,this::showCoach);return;}
         int p=prefs.getInt("coach_pull",0),d=prefs.getInt("coach_dip",0),u=prefs.getInt("coach_push",0),equipment=prefs.getInt("coach_equipment",2),time=prefs.getInt("coach_time",1),goal=prefs.getInt("coach_goal",0);
         int id=CoachData.plan(equipment,p,d,u);
-        int[] targets=id==3?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:id==7?new int[]{CoachData.target(p,new int[]{0,0},false),CoachData.target(u,new int[]{0,0},false),6,8}:id==6?new int[]{5,6,6,3,8}:new int[]{3,4,6,6};
+        int[] targets=id==3?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:id==7?new int[]{CoachData.target(p,new int[]{0,0},false),CoachData.target(u,new int[]{0,0},false),6,8}:id==6?new int[]{5,6,6,4,8}:new int[]{3,4,6,6};
         if(state==1)for(int i=0;i<targets.length;i++)targets[i]=Math.max(1,targets[i]/2);
-        int rounds=CoachData.rounds(time,state,id),rest=CoachData.rest(goal,state);
+        int rest=CoachData.rest(goal,state),rounds=CoachData.rounds(time,state,targets.length,rest);
         text(guideNames[id],23,YELLOW,true);text("Кругов: "+rounds+" • отдых "+rest+" с • между кругами 180 с",16,BLUE,true);
-        text("Продолжительность приблизительная: время зависит от темпа упражнений и отдыха. Если времени мало, сократи число кругов, а не разминку или отдых.",14,MUTED,false);
+        int estimate=(CoachData.estimatedSeconds(targets.length,rounds,rest)+59)/60;text("Ориентировочно "+estimate+" мин с разминкой и заминкой. Фактическое время зависит от темпа. Если времени мало, сократи число упражнений, а не разминку или отдых.",14,MUTED,false);
         for(int i=0;i<targets.length;i++){final String name=guidePlans[id][i];final ExerciseMedia.Item item=ExerciseMedia.find(name);final int count=targets[i];inPanel(BLUE,()->{text(name+" — "+count+" повт.",17,WHITE,true);if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(130)));}if(item!=null)button("Техника упражнения",BLUE,()->showExercise(item));});}
         text("Оставляй 2–3 повторения в запасе. При дискомфорте замени или пропусти упражнение. Повышение нагрузки — только после твоего подтверждения.",15,MUTED,false);
         button("ОТКРЫТЬ ГОТОВЫЙ КОМПЛЕКС",YELLOW,()->prepareCircuit(id,targets,rounds,rest));
@@ -928,7 +928,7 @@ public class MainActivity extends Activity {
             EditText dip=circuitField("Максимум отжиманий на брусьях (например, 20)",prefs.getInt("coach_dip",20));
             button("Подобрать рабочие повторения • 60 % от максимума",BLUE,()->{try{int a=circuitNumber(pull,1,100),b=circuitNumber(dip,1,150);targets[0].setText(""+Math.max(1,(int)Math.floor(a*.6)));targets[1].setText(""+Math.max(1,(int)Math.floor(b*.6)));}catch(Exception ex){Toast.makeText(this,"Укажи реальные максимумы",Toast.LENGTH_SHORT).show();}});
         }
-        for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+" • повторения",preset==null?guideTargets[id][i]:preset[i]);
+        for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+(guidePlans[id][i].equals("Выпады назад")?" • повторения на обе ноги":" • повторения"),preset==null?guideTargets[id][i]:preset[i]);
         button("НАЧАТЬ ТРЕНИРОВКУ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
             int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);int[] t=new int[targets.length];for(int i=0;i<t.length;i++)t[i]=circuitNumber(targets[i],1,100);
             if(session||guidedPlan>=0){showTimer();return;}
@@ -948,7 +948,7 @@ public class MainActivity extends Activity {
         guideTitle=text(guidedRest?"ОТДЫХ • дальше "+currentExercise():currentExercise(),26,YELLOW,true);
         if(!guidedRest){ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());addMotion(item,260);muscleText(item);if(item!=null){text("✓ "+item.good,15,0xff9bf8c2,false);text("✕ "+item.bad,15,0xffff8290,false);}}
         guideRing=addRing("ПОДХОД / ОТДЫХ");guideClock=text("",1,MUTED,false);guideClock.setVisibility(View.GONE);
-        if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Время удержания, с":"Укажи фактическое количество повторений",15,MUTED,false);
+        if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Время удержания, с":currentExercise().equals("Выпады назад")?"Укажи общее число повторений на обе ноги":"Укажи фактическое количество повторений",15,MUTED,false);
             LinearLayout counts=new LinearLayout(this);counts.setGravity(Gravity.CENTER);content.addView(counts);Button minus=new Button(this);minus.setText("−");counts.addView(minus);TextView value=new TextView(this);value.setTextColor(WHITE);value.setTextSize(34);value.setGravity(Gravity.CENTER);value.setText(""+guidedReps);counts.addView(value,new LinearLayout.LayoutParams(0,-2,1));Button plus=new Button(this);plus.setText("+");counts.addView(plus);
             minus.setOnClickListener(v->{guidedReps=Math.max(0,guidedReps-1);value.setText(""+guidedReps);});plus.setOnClickListener(v->{guidedReps=Math.min(300,guidedReps+1);value.setText(""+guidedReps);});
         }
