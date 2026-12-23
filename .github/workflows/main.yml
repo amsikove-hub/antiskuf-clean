@@ -2,7 +2,7 @@ name: ANTISKUF APK
 on:
   workflow_dispatch:
   push:
-    branches: [release-031, main, update-03-haptics, update-04-dashboard, update-05-personal, update-06-nutrition, update-07-guided-training, update-08-bundled-media, update-10-running, update-11-gps, update-12-map-ui, update-13-motivation, update-16-family-ui, update-17-hero, update-18-lightning, update-19-approved, update-20-exercise-run, update-21-russian, update-22-stability, update-23-coach, update-24-diary, update-25-coach-media, update-26-motion, update-27-assistant, update-28-navigation, update-29-training]
+    branches: [transfer-031, release-031, main, update-03-haptics, update-04-dashboard, update-05-personal, update-06-nutrition, update-07-guided-training, update-08-bundled-media, update-10-running, update-11-gps, update-12-map-ui, update-13-motivation, update-16-family-ui, update-17-hero, update-18-lightning, update-19-approved, update-20-exercise-run, update-21-russian, update-22-stability, update-23-coach, update-24-diary, update-25-coach-media, update-26-motion, update-27-assistant, update-28-navigation, update-29-training]
     paths-ignore: ['.github/workflows/smoke.yml']
 
 jobs:
@@ -36,7 +36,7 @@ jobs:
           gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
           cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31-test.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify ANTISKUF-0.31-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031media'"
       - uses: actions/upload-artifact@v4
         with:
           name: ANTISKUF-031-test
@@ -69,7 +69,7 @@ jobs:
 
   launch:
     needs: build
-    if: github.ref == 'refs/heads/release-031'
+    if: github.ref == 'refs/heads/transfer-031'
     uses: ./.github/workflows/smoke.yml
     permissions:
       actions: read

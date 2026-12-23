@@ -9,11 +9,36 @@ import java.security.MessageDigest;
 final class LegacyMedia {
     private static volatile Resources source;
     private static final String[] MEDIA={"personal","frames","smooth","original_smooth","motion","timing","food"};
-    private static File saved(Context c){return new File(c.getFilesDir(),"migrated_media");}
+    private static File saved(Context c){return new File(c.getFilesDir(),c.getSharedPreferences("media",0).getString("dir","migrated_media"));}
+    static synchronized String copy(Context c, android.net.Uri uri) throws Exception {
+        File stage=java.nio.file.Files.createTempDirectory(c.getFilesDir().toPath(),"pack").toFile();
+        boolean saved=false;
+        try(InputStream in=c.getContentResolver().openInputStream(uri)){
+            String report=MediaCopy.extract(in,stage);
+            for(File dir:stage.listFiles())validate(dir);
+            if(!new File(stage,"personal/approved_hero.jpg").isFile())throw new IOException();
+            if(!c.getSharedPreferences("media",0).edit().putString("dir",stage.getName()).putString("report",report).commit())throw new IOException();
+
+            saved=true;
+            return report;
+        }finally{if(!saved)discard(stage);}
+    }
+    private static void discard(File file){
+        if(file.isDirectory())for(File child:file.listFiles())discard(child);
+        file.delete();
+    }
+    private static void validate(File file)throws IOException{
+        if(file.isDirectory()){for(File child:file.listFiles())validate(child);return;}
+        if(file.getName().endsWith(".txt")){if(file.length()>65536)throw new IOException();return;}
+        android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds=true;
+        android.graphics.BitmapFactory.decodeFile(file.getPath(),o);
+        if(o.outWidth<=0||o.outHeight<=0||(long)o.outWidth*o.outHeight>24000000)throw new IOException();
+    }
     static String connect(Context context) {
         source=null;
         if(new File(saved(context),"personal/approved_hero.jpg").isFile())
-            return "Медиатека сохранена в новом приложении";
+            return context.getSharedPreferences("media",0).getString("report","Медиатека сохранена в новом приложении");
         for (String id : new String[]{"com.antiskuf.app.personal.migration", "com.antiskuf.app.personal"}) {
             if(id.equals(context.getPackageName()))continue;
             try {

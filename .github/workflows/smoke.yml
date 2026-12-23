@@ -30,13 +30,13 @@ jobs:
           adb shell input keyevent 82
           adb logcat -c
           adb install ANTISKUF-0.31-test.apk
-          adb shell am start -W -n com.antiskuf.app.personal.v031/com.antiskuf.app.MainActivity
+          adb shell am start -W -n com.antiskuf.app.personal.v031media/com.antiskuf.app.MainActivity
           sleep 8
-          adb shell pidof com.antiskuf.app.personal.v031
-          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031'
+          adb shell pidof com.antiskuf.app.personal.v031media
+          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031media'
           adb exec-out screencap -p > home.png
           adb logcat -d -b crash > crash.log
-          if grep -F 'Process: com.antiskuf.app.personal.v031' crash.log; then cat crash.log; exit 1; fi
+          if grep -F 'Process: com.antiskuf.app.personal.v031media' crash.log; then cat crash.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

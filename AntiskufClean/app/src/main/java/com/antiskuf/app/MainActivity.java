@@ -378,6 +378,37 @@ public class MainActivity extends Activity {
         altitude.show();
         if(!manager.registerListener(listener,sensor,android.hardware.SensorManager.SENSOR_DELAY_NORMAL))altitude.setMessage("Датчик недоступен");
     }
+    private void importMedia(android.net.Uri uri){
+        android.app.ProgressDialog progress=android.app.ProgressDialog.show(this,"Перенос фото и анимаций","Проверяю файлы…",true,false);
+        new Thread(()->{
+            String result;
+            try{result=LegacyMedia.copy(getApplicationContext(),uri);}
+            catch(Exception e){result="Перенос не выполнен. Выбери исходный APK 0.30.3 или ZIP с папкой assets. Проверь свободное место.";}
+            String message=result;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing())return;
+                progress.dismiss();
+                artworkCache.evictAll();
+                mediaStatus=LegacyMedia.connect(this);
+                new AlertDialog.Builder(this).setMessage(message).setPositiveButton("На главную",(d,w)->showHome()).show();
+            });
+        }).start();
+    }
+    private void mediaButtons(){
+        button("Перенести фото и анимации из APK или ZIP",BLUE,()->{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            startActivityForResult(i,3102);
+        });
+    }
+    private static final int ASK_BY_VOICE=3101;
+    private void askByVoice(){
+        Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+        try {startActivityForResult(intent,ASK_BY_VOICE);}
+        catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"Распознавание речи недоступно. Введи вопрос вручную.",Toast.LENGTH_LONG).show();}
+    }
     private String mediaStatus;
     private static final int ASK_BY_VOICE=3101;
     private StringBuilder assistantSpeech;
@@ -1377,6 +1408,7 @@ public class MainActivity extends Activity {
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
         text(mediaStatus,14,MUTED,false);
+        mediaButtons();
         button("Проверить медиатеку упражнений",BLUE,()->{
             new Thread(()->{
                 java.util.Set<String> ids=new java.util.HashSet<>();
@@ -1415,6 +1447,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==3102){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null)importMedia(data.getData());
+            return;
+        }
         if(request==ASK_BY_VOICE){
             if(result!=RESULT_OK || data==null)return;
             java.util.List<String> results=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
