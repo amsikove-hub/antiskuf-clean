@@ -1,0 +1,2 @@
+# Running and fitness
+Three timed run plans, cadence entered manually, six running drills, rest bells; VO2max manual and Rockport estimate with FRIEND 2015 age/sex quartiles. No automatic GPS cadence or laboratory VO2 measurement. Rest and phase timers are foreground-driven. Private media bundled locally.
