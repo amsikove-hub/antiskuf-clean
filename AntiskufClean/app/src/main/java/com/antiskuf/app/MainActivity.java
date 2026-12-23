@@ -597,12 +597,41 @@ public class MainActivity extends Activity {
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
     private void showHistory(){
-        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);button("Личные рекорды и спортивные звания",YELLOW,this::showRecords);button("Самочувствие и восстановление",BLUE,this::showRecovery);button("Календарь тренировок",PURPLE,()->showCalendar(0));
+        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);button("Графики по упражнениям",YELLOW,this::showExerciseProgress);button("Личные рекорды и спортивные звания",YELLOW,this::showRecords);button("Самочувствие и восстановление",BLUE,this::showRecovery);button("Календарь тренировок",PURPLE,()->showCalendar(0));
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
         for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);if(item.has("rounds"))text("Круги: "+item.optInt("rounds")+" / "+item.optInt("planned_rounds"),15,YELLOW,true);if(item.has("exercise_log"))button("Все подходы и повторения",BLUE,()->showSetLog(item));button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
         button("На главную",YELLOW,this::showHome);
+    }
+    private void showExerciseProgress(){
+        page=3;begin();catalogToolbar(this::showHistory);heading("ПРОГРЕСС УПРАЖНЕНИЙ","Лучший подход и объём каждой тренировки");
+        java.util.TreeSet<String> names=new java.util.TreeSet<>();JSONArray all=history();
+        for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);JSONArray log=j==null?null:j.optJSONArray("exercise_log");if(log==null)continue;for(int k=0;k<log.length();k++){JSONObject row=log.optJSONObject(k);if(row!=null&&row.optInt("count")>0&&!row.optString("exercise").isEmpty())names.add(row.optString("exercise"));}}
+        if(names.isEmpty())text("Пока нет записанных подходов. Заверши тренировку и внеси фактические повторения.",17,MUTED,false);
+        else for(String name:names)button(name,BLUE,()->showExerciseChart(name));
+        button("К дневнику",YELLOW,this::showHistory);
+    }
+    private void showExerciseChart(String name){
+        page=3;begin();catalogToolbar(this::showExerciseProgress);heading(name,"Динамика записанных результатов");
+        JSONArray all=history();ArrayList<Integer> best=new ArrayList<>(),volume=new ArrayList<>();ArrayList<String> dates=new ArrayList<>();
+        boolean timed="Планка".equals(name);
+        java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("dd.MM.yy",Locale.ROOT);
+        for(int i=all.length()-1;i>=0;i--){JSONObject j=all.optJSONObject(i);JSONArray log=j==null?null:j.optJSONArray("exercise_log");if(log==null)continue;ArrayList<Integer> counts=new ArrayList<>();for(int k=0;k<log.length();k++){JSONObject row=log.optJSONObject(k);if(row!=null&&name.equals(row.optString("exercise"))&&timed==row.optString("unit").equals("сек")&&row.optInt("count")>0&&row.optInt("count")<=300)counts.add(row.optInt("count"));}if(counts.isEmpty())continue;int[] vals=new int[counts.size()];for(int k=0;k<vals.length;k++)vals[k]=counts.get(k);int[] stats=CustomLogic.stats(vals);best.add(stats[0]);volume.add(stats[1]);dates.add(fmt.format(new java.util.Date(j.optLong("date"))));}
+        if(best.isEmpty()){text("Нет подходящих записей.",17,MUTED,false);button("Назад",BLUE,this::showExerciseProgress);return;}
+        String unit=timed?"с":"повт.";int top=java.util.Collections.max(best);text("Рекорд: "+top+" "+unit,26,YELLOW,true);text("Последний лучший подход: "+best.get(best.size()-1)+" "+unit,18,WHITE,true);
+        int start=Math.max(0,best.size()-20);
+        ArrayList<Integer> lastBest=new ArrayList<>(best.subList(start,best.size())),lastVolume=new ArrayList<>(volume.subList(start,volume.size()));ArrayList<String> lastDates=new ArrayList<>(dates.subList(start,dates.size()));
+        text("ЛУЧШИЙ ПОДХОД • "+unit,16,BLUE,true);content.addView(new ResultGraph(lastBest,YELLOW),new LinearLayout.LayoutParams(-1,dp(178)));
+        text("ОБЩИЙ ОБЪЁМ • "+unit,16,BLUE,true);content.addView(new ResultGraph(lastVolume,BLUE),new LinearLayout.LayoutParams(-1,dp(178)));
+        text("Слева — "+lastDates.get(0)+", справа — "+lastDates.get(lastDates.size()-1)+". До 20 последних тренировок с этим упражнением, по порядку записей.",14,MUTED,false);
+        for(int i=best.size()-1;i>=start;i--)text(dates.get(i)+" • лучший: "+best.get(i)+" • объём: "+volume.get(i)+" "+unit,16,WHITE,false);
+        text("Сравнивай результаты одинаковой техники. Рост общего объёма не обязательно означает рост максимальной силы.",14,MUTED,false);button("Все графики",YELLOW,this::showExerciseProgress);
+    }
+    private class ResultGraph extends View{
+        final ArrayList<Integer> values;final int accent;final Paint p=new Paint(3);
+        ResultGraph(ArrayList<Integer> values,int accent){super(MainActivity.this);this.values=values;this.accent=accent;setContentDescription("График сохранённых результатов");}
+        @Override protected void onDraw(Canvas c){super.onDraw(c);if(values.isEmpty())return;float l=dp(36),r=getWidth()-dp(12),t=dp(15),b=getHeight()-dp(22);if(r<=l||b<=t)return;int max=Math.max(1,java.util.Collections.max(values));p.setTextSize(dp(11));p.setStrokeWidth(dp(1));p.setColor(MUTED);p.setTextAlign(Paint.Align.RIGHT);for(int i=0;i<=4;i++){float y=b-(b-t)*i/4f;c.drawText(""+Math.round(max*i/4f),l-dp(5),y+dp(4),p);p.setColor(0xff38405c);c.drawLine(l,y,r,y,p);p.setColor(MUTED);}p.setColor(accent);p.setStrokeWidth(dp(2));float prevX=0,prevY=0;for(int i=0;i<values.size();i++){float x=values.size()==1?(l+r)/2:l+(r-l)*i/(values.size()-1),y=b-(b-t)*values.get(i)/max;if(i>0)c.drawLine(prevX,prevY,x,y,p);c.drawCircle(x,y,dp(3),p);prevX=x;prevY=y;}}
     }
     private class PulseGraph extends View{
         final Paint p=new Paint(3);PulseGraph(){super(MainActivity.this);setContentDescription("График реальных показаний пульса");}

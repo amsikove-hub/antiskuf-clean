@@ -1,0 +1,1 @@
+Free running foreground location service; not automatic restart after process death. Custom single saved 2–6 exercise circuit, backup, recorded best-set and total-volume charts. No changes to home or personal artwork. Interval sessions remain foreground-only. Physical Android device, lock-screen GPS and BLE require testing.
