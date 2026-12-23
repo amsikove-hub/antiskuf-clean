@@ -1,8 +1,6 @@
 name: Android launch check
 on:
-  push:
-    branches: [release-031]
-  workflow_dispatch:
+  workflow_call:
 permissions:
   actions: read
   contents: read
@@ -11,18 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Build current commit for the emulator
-        run: |
-          gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
-          cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31-test.apk
+          name: ANTISKUF-031-test
       - name: Enable hardware acceleration
         run: sudo chown $(whoami) /dev/kvm
       - name: Start app on Android 14
