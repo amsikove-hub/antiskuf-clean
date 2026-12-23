@@ -36,6 +36,7 @@ final class HeartMonitor {
     private void setState(String s){state=s;notifyUi();}
     String status(){return state;}
     boolean hasPulse(){return bpm>0;}
+    int pulseValue(){return bpm;}
     boolean hasConnection(){return ready;}
     String pulseText(){return bpm<0?"— уд/мин":bpm+" уд/мин";}
     List<BluetoothDevice> devices(){return new ArrayList<>(found.values());}
