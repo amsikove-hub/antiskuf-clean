@@ -1,0 +1,2 @@
+# ANTISKUF 0.4
+Neon dashboard, local family photo, daily checklist, ten sport modes, six exercise technique cards with schematic muscle maps, live BLE pulse graph, local workout history. GPS, calorie estimates, personalized trainer illustrations, animated splash, background tracking, and persistent signing are not implemented. Data is local. No personal image added to public repo. Verify on device before release.
