@@ -1,0 +1,1 @@
+Offline rule-based assistant, catalog technique lookup, actual diary summary, coach and recovery shortcuts, tips during guided workout. Not cloud AI or medical advice. Home grid preserved except ninth tile label/destination. Existing media unchanged.
