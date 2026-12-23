@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     private PulseGraph graph;
     private static final int MAGENTA=0xffff4ddb;
     private static final String[] SPORTS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Фитнес","Бокс","Сноуборд","Восстановление"};
-    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45;
+    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45, PICK_BODY_PHOTO=46;
     private Bitmap avatar;
     private OutdoorTracker outdoor;
     private TextView outdoorStats,outdoorStatus;
@@ -363,12 +363,51 @@ public class MainActivity extends Activity {
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         if(!question.trim().isEmpty())addAssistantAnswer(question);
-        button("РАЗБОР БЕГА И ЛЫЖ",YELLOW,this::showOutdoorCoach);
+        compactRow(new String[]{"Бег и лыжи","Анализ фото"},new Runnable[]{this::showOutdoorCoach,this::showBodyCoach});
         text("БЫСТРЫЕ ВОПРОСЫ",18,BLUE,true);
         compactRow(new String[]{"Что сегодня?","Как отдыхать?"},new Runnable[]{()->showAssistantQuestion("Что сегодня тренировать?"),()->showAssistantQuestion("Сколько отдыхать?")});
         compactRow(new String[]{"Мой прогресс","Как начать?"},new Runnable[]{()->showAssistantQuestion("Мой прогресс"),()->showAssistantQuestion("Как начать тренировки?")});
         compactRow(new String[]{"Техника","Питание"},new Runnable[]{()->showAssistantQuestion("Техника упражнений"),()->showAssistantQuestion("Питание")});
         button("Персональный план",YELLOW,this::showCoach);button("Мой комплекс",BLUE,this::showCustomCircuit);button("Самочувствие",BLUE,this::showRecovery);button("На главную",MUTED,this::showHome);
+    }
+    private TextView bodyPhotoStatus;
+    private void showBodyCoach(){
+        page=3;begin();catalogToolbar(this::showAssistant);heading("АНАЛИЗ ФОТО","Положение тела • обработка на телефоне");
+        text("Выбери фото взрослого человека в полный рост, стоящего прямо, на ровной поверхности. Лучше один человек в кадре, камера на уровне корпуса.",15,WHITE,false);
+        bodyPhotoStatus=text("Снимок ещё не выбран.",16,BLUE,true);
+        button("ВЫБРАТЬ И ПРОАНАЛИЗИРОВАТЬ ФОТО",YELLOW,()->new AlertDialog.Builder(this).setTitle("Анализ положения тела").setMessage("Приложение обработает выбранный снимок локально. Оно не загружает его на сервер и не сохраняет копию. Продолжить?").setNegativeButton("Отмена",null).setPositiveButton("Выбрать",(d,x)->pickPhoto(PICK_BODY_PHOTO)).show());
+        text("Фото показывает положение суставов, но не определяет процент жира, диагнозы или необходимое снижение веса.",14,MUTED,false);
+        text("МОЯ ЦЕЛЬ • подбирается по самочувствию",17,BLUE,true);
+        compactRow(new String[]{"Общая форма","Сила","Ноги и баланс"},new Runnable[]{()->bodyGoal(0),()->bodyGoal(1),()->bodyGoal(2)});
+        compactRow(new String[]{"Восстановление","Самочувствие"},new Runnable[]{()->bodyGoal(3),this::showRecovery});
+        button("К помощнику",PURPLE,this::showAssistant);
+    }
+    private void bodyGoal(int goal){
+        if(session){showTimer();return;}
+        int ready=recoveryState();if(ready<0||ready==2){showRecovery();return;}
+        if(ready==1||goal==3){prepareCircuit(15,new int[]{4,4,5,5},1,120);return;}
+        if(goal==1){showCoach();return;}
+        if(goal==2){prepareCircuit(12,new int[]{6,4,6,8},1,90);return;}
+        showCoach();
+    }
+    private static boolean poseVisible(com.google.mlkit.vision.pose.PoseLandmark p){return p!=null&&p.getInFrameLikelihood()>=0.75f;}
+    private String bodyPoseResult(com.google.mlkit.vision.pose.Pose pose){
+        int[] ids={11,12,23,24,25,26,27,28};int n=0;
+        for(int id:ids)if(poseVisible(pose.getPoseLandmark(id)))n++;
+        if(n<8)return "Не все основные ориентиры видны. Попробуй фото в полный рост при хорошем освещении.";
+        return "Распознаны ориентиры плеч, таза, коленей и голеностопов (8 из 8). Можно использовать фото для сравнения положения тела при одинаковом ракурсе. Это не оценка здоровья, состава тела или осанки.";
+    }
+    private void analyzeBodyPhoto(Uri uri){
+        final TextView output=bodyPhotoStatus;
+        if(output==null||!output.isAttachedToWindow())return;
+        output.setText("Распознаём положение тела…");
+        final com.google.mlkit.vision.pose.PoseDetector detector;
+        try{
+            com.google.mlkit.vision.common.InputImage image=com.google.mlkit.vision.common.InputImage.fromFilePath(this,uri);
+            com.google.mlkit.vision.pose.defaults.PoseDetectorOptions options=new com.google.mlkit.vision.pose.defaults.PoseDetectorOptions.Builder().setDetectorMode(com.google.mlkit.vision.pose.defaults.PoseDetectorOptions.SINGLE_IMAGE_MODE).build();
+            detector=com.google.mlkit.vision.pose.PoseDetection.getClient(options);
+            detector.process(image).addOnSuccessListener(pose->{if(output.isAttachedToWindow())output.setText(bodyPoseResult(pose));}).addOnFailureListener(error->{if(output.isAttachedToWindow())output.setText("Не удалось распознать позу. Попробуй другой снимок.");}).addOnCompleteListener(task->detector.close());
+        }catch(Exception e){if(output.isAttachedToWindow())output.setText("Фото недоступно. Выбери другой снимок.");}
     }
     private void showOutdoorCoach(){showOutdoorCoach(false);}
     private void showOutdoorCoach(boolean ski){
@@ -1023,6 +1062,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
+        if(request==PICK_BODY_PHOTO){analyzeBodyPhoto(data.getData());return;}
         if(request==PICK_PACK){importPack(data.getData());return;}
         if(request==BACKUP_SAVE){writeBackup(data.getData());return;}
         if(request==BACKUP_LOAD){readBackup(data.getData());return;}
