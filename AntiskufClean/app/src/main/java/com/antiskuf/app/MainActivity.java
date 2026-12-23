@@ -862,6 +862,7 @@ public class MainActivity extends Activity {
         }
         if(player.hasFrames())compactRow(new String[]{"‹ Кадр","Кадр ›"},new Runnable[]{()->player.step(-1),()->player.step(1)});
         if(player.hasSmooth())button("Плавные / оригинальные кадры",BLUE,player::mode);
+        if(player.hasFrames())button("Линии суставов: вкл. / выкл.",BLUE,player::toggleGuides);
     }
     private void showExercise(ExerciseMedia.Item item){if(item==null){showExercises();return;}showExercise(item,()->showExerciseCategory(item.category));}
     private void showExercise(ExerciseMedia.Item item,Runnable parent){
@@ -1483,7 +1484,7 @@ public class MainActivity extends Activity {
         final int request=++splashGeneration;
         final ExerciseMedia.Item push=ExerciseMedia.find("Отжимания");
         if(push!=null&&hasExerciseMotion(push)){
-            ExerciseMedia.Player player=new ExerciseMedia.Player(this,push.id);
+            ExerciseMedia.Player player=new ExerciseMedia.Player(this,push.id);player.toggleGuides();
             content.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
         }else{
             Bitmap still=localBitmap("splash0.jpg");
