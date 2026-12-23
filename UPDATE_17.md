@@ -1,0 +1,1 @@
+Home hero adapted to approved reference: gold crown, large italic white brand, family portrait and right-aligned motivational inscription in one panel. Existing features and bottom navigation preserved. Media bundled in personal APK.

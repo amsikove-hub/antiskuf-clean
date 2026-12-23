@@ -186,16 +186,28 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
         for(int i=0;i<labels.length;i++){final int id=i;TextView v=new TextView(this);v.setText(labels[i]);v.setGravity(Gravity.CENTER);v.setTextSize(13);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(i%2==0?BLUE:0xffe6c6ff);v.setBackground(shape(0xff171c35,i%2==0?BLUE:MAGENTA));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(v,lp);v.setOnClickListener(x->actions[id].run());}
     }
+    private TextView heroLabel(String label,int size,int color,boolean italic){
+        TextView t=new TextView(this);t.setText(label);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setTypeface(Typeface.create("sans-serif-condensed",italic?Typeface.BOLD_ITALIC:Typeface.BOLD));return t;
+    }
+    private View heroCrown(){
+        return new View(this){final Paint p=new Paint(3);@Override protected void onDraw(Canvas c){float w=getWidth(),h=getHeight();c.save();c.translate(w/2f,h/2f);float u=Math.min(w/56f,h/30f);c.scale(u,u);p.setColor(0xffffdf30);p.setStrokeWidth(2.4f);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path path=new Path();path.moveTo(-25,-8);path.lineTo(-12,1);path.lineTo(0,-12);path.lineTo(12,1);path.lineTo(25,-8);path.lineTo(19,10);path.lineTo(-19,10);path.close();c.drawPath(path,p);c.drawLine(-19,14,19,14,p);c.restore();}};
+    }
     private void showHome(){
-        page=0;begin();LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);content.addView(top,new LinearLayout.LayoutParams(-1,-2));
-        TextView crown=new TextView(this);crown.setText("♛ АНТИСКУФ");crown.setTextColor(YELLOW);crown.setTextSize(29);crown.setTypeface(Typeface.create("sans-serif-black",Typeface.ITALIC));crown.setShadowLayer(dp(5),0,0,MAGENTA);top.addView(crown,new LinearLayout.LayoutParams(0,dp(44),1));
-        TextView settings=new TextView(this);settings.setText("⚙");settings.setTextColor(WHITE);settings.setTextSize(25);settings.setGravity(Gravity.CENTER);top.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
-        TextView tagline=text("СПОРТ • ЗДОРОВЬЕ • ХАРАКТЕР 40+",13,BLUE,true);tagline.setGravity(Gravity.CENTER);
-        inPanel(MAGENTA,()->{
-            Bitmap cover=localBitmap("cover.jpg");if(cover!=null){ImageView image=new ImageView(this);image.setImageBitmap(cover);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setContentDescription("Семейная обложка");content.addView(image,new LinearLayout.LayoutParams(-1,dp(290)));}
-            TextView slogan=text("Стань лучшей версией себя!",19,WHITE,true);slogan.setGravity(Gravity.CENTER);
-            button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showGuidePlans();});
-        });
+        page=0;begin();
+        LinearLayout outer=panel(MAGENTA);outer.setPadding(dp(7),dp(6),dp(7),dp(7));LinearLayout prior=content;content=outer;
+        FrameLayout top=new FrameLayout(this);content.addView(top,new LinearLayout.LayoutParams(-1,dp(34)));
+        View crown=heroCrown();top.addView(crown,new FrameLayout.LayoutParams(dp(54),dp(30),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        TextView menu=heroLabel("☰",23,WHITE,false);top.addView(menu,new FrameLayout.LayoutParams(dp(44),dp(34),Gravity.TOP|Gravity.LEFT));menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
+        TextView settings=heroLabel("⚙",24,WHITE,false);top.addView(settings,new FrameLayout.LayoutParams(dp(44),dp(34),Gravity.TOP|Gravity.RIGHT));settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
+        TextView brand=heroLabel("АНТИСКУФ",43,WHITE,true);brand.setShadowLayer(dp(9),0,dp(1),MAGENTA);brand.setSingleLine(true);content.addView(brand,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView tagline=heroLabel("СПОРТ • ЗДОРОВЬЕ • ХАРАКТЕР 40+",13,YELLOW,true);content.addView(tagline,new LinearLayout.LayoutParams(-1,dp(23)));
+        FrameLayout portrait=new FrameLayout(this);int width=getResources().getDisplayMetrics().widthPixels-dp(34);int height=Math.round(width*.98f);content.addView(portrait,new LinearLayout.LayoutParams(-1,height));
+        ImageView image=new ImageView(this);Bitmap cover=assetBitmap("personal/hero.jpg");if(cover==null)cover=localBitmap("cover.jpg");image.setImageBitmap(cover);image.setScaleType(ImageView.ScaleType.FIT_XY);image.setContentDescription("Семейная обложка");portrait.addView(image,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout slogan=new LinearLayout(this);slogan.setOrientation(LinearLayout.VERTICAL);slogan.setGravity(Gravity.CENTER);slogan.setPadding(dp(2),0,dp(4),0);
+        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(Math.round(width*.32f),-1,Gravity.RIGHT|Gravity.CENTER_VERTICAL);portrait.addView(slogan,sp);
+        TextView first=heroLabel("В ЛЮБОМ\nВОЗРАСТЕ\nМОЖНО СТАТЬ",15,WHITE,true);first.setShadowLayer(dp(2),0,0,BG);slogan.addView(first,new LinearLayout.LayoutParams(-1,-2));
+        TextView last=heroLabel("ЛУЧШЕЙ\nВЕРСИЕЙ\nСЕБЯ!",20,YELLOW,true);last.setShadowLayer(dp(3),0,0,BG);slogan.addView(last,new LinearLayout.LayoutParams(-1,-2));
+        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showGuidePlans();});content=prior;
         compactRow(new String[]{"План дня","МПК / форма","Часы / BLE"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
         compactRow(new String[]{"Таймер отдыха","Привычки","Мой профиль"},new Runnable[]{this::showRestPage,this::showHabits,this::showNutritionProfile});
         inPanel(BLUE,()->{text("МОЙ ПРОГРЕСС",16,WHITE,true);text(done()+" из 5 действий сегодня",19,YELLOW,true);ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(5);p.setProgress(done());p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(7)));heart=text(monitor.pulseText(),19,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);});
