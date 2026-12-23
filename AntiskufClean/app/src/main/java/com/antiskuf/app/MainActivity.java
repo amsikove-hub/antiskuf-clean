@@ -178,10 +178,10 @@ public class MainActivity extends Activity {
         inPanel(BLUE,()->{
             TextView brand=text("♛ АНТИСКУФ",36,YELLOW,true);brand.setShadowLayer(dp(9),0,0,MAGENTA);
             text("После 40 — жизнь только начинается!",24,WHITE,true);
-            if(packReady())showLocalPhoto("cover.jpg");else if(prefs.contains("home"))showPhoto("home");else{ text("Персональная обложка ещё не установлена",15,MUTED,false);button("Загрузить мой образ • ZIP",YELLOW,this::pickPack);button("Выбрать фото из галереи",BLUE,()->pickPhoto(PICK_HOME));}
+            if(packReady())showLocalPhoto("cover.jpg");else if(prefs.contains("home"))showPhoto("home");
             text("ДВИГАЙСЯ. ТРЕНИРУЙСЯ. МОЛОДЕЙ!",16,BLUE,true);
         });
-        button(guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ПРОГРАММУ":"▶ ГОТОВЫЕ ТРЕНИРОВКИ",YELLOW,()->{if(guidedPlan>=0)showGuide();else showGuidePlans();});
+        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showGuidePlans();});
         button("Упражнения • видео и техника",BLUE,this::showExercises);
         button("БЕГ • техника и программы",YELLOW,this::showRunning);
         button("ЛЫЖИ • техника и планы",BLUE,this::showSki);
@@ -211,7 +211,7 @@ public class MainActivity extends Activity {
         button("Привычки • восстановление",PURPLE,this::showHabits);
         button("Настройки • фото, звук, вибрация",MUTED,this::showSettings);
     }
-    private void showSports(){page=3;begin();heading("Выбери тренировку","Запись времени и реального пульса");for(String name:SPORTS)button(name,BLUE,()->showSport(name));button("На главную",YELLOW,this::showHome);}
+    private void showSports(){page=3;begin();heading("Выбери тренировку","Запись времени и реального пульса");for(String name:SPORTS){ExerciseMedia.Item item=ExerciseMedia.find(name);inPanel(BLUE,()->{if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView img=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}img.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(img,new LinearLayout.LayoutParams(-1,dp(135)));}button(name,YELLOW,()->showSport(name));});}button("На главную",YELLOW,this::showHome);}
     private void showSport(String name){
         page=3;begin();heading(name,"Тренируйся в своём темпе");ExerciseMedia.Item sportItem=ExerciseMedia.find(name);if(sportItem!=null){addMotion(sportItem,250);muscleText(sportItem);text("✓ "+sportItem.good,15,0xff9bf8c2,false);text("✕ "+sportItem.bad,15,0xffff8290,false);}
         String advice;
@@ -431,6 +431,9 @@ public class MainActivity extends Activity {
         if(runPlan>=0)button("Продолжить текущую программу",YELLOW,this::showRunActive);
         ExerciseMedia.Item ski=ExerciseMedia.find("Лыжи");addMotion(ski,270);muscleText(ski);
         text("Подготовка: подходящая зимняя одежда, исправные крепления, палки, знакомая трасса. Начинай с ровного участка и посильного темпа. Учитывай погоду и состояние снега.",16,WHITE,false);
+        button("С НУЛЯ • первый выход на лыжню",YELLOW,this::showSkiBeginner);
+        button("Классика • постановка лыж и ног",BLUE,()->showSkiTechnique(false));
+        button("Конёк • постановка лыж и ног",BLUE,()->showSkiTechnique(true));
         button("Техника и специальные упражнения",BLUE,()->showExerciseCategory("Лыжные"));
         button("Классический ход • движение",BLUE,()->showExercise(ski));
         for(int p=3;p<runNames.length;p++){final int id=p;inPanel(PURPLE,()->{
@@ -446,6 +449,34 @@ public class MainActivity extends Activity {
         text("Это ориентир, а не обязательный объём. Сокращай занятие при усталости, холоде или плохих условиях. Дни отдыха между нагрузками. При боли, необычной одышке, головокружении остановись.",14,MUTED,false);
         text("GPS измеряет дистанцию и скорость. Шагомер телефона не измеряет лыжные циклы точно.",14,MUTED,false);
         addRestControls();button("На главную",YELLOW,this::showHome);
+    }
+    private void skiLesson(String title,String good,String mistake){
+        inPanel(BLUE,()->{text(title,21,YELLOW,true);text("✓ "+good,17,0xff9bf8c2,false);text("✕ "+mistake,15,0xffff8290,false);});
+    }
+    private void showSkiBeginner(){
+        page=3;begin();heading("ПЕРВЫЙ ВЫХОД","Учимся на ровном участке, не на спуске");
+        skiLesson("1. Подготовка","Проверь ботинки, крепления и палки. Для классики нужна лыжня; для конька — широкая укатанная трасса. Одежда по погоде.","Начинать на крутом или обледенелом участке, использовать неподходящие лыжи.");
+        skiLesson("2. Стойка","Стопы устойчивы, колени и голеностопы мягко согнуты. Корпус слегка наклонён вперёд от голеностопов. Смотри по ходу движения.","Прямые жёсткие колени, вес на пятках, взгляд только вниз.");
+        skiLesson("3. Баланс без палок","Переноси вес с одной ноги на другую, начни с коротких шагов. Попробуй короткое скольжение на одной лыже рядом с устойчивой опорой.","Гнаться за длиной скольжения и скоростью, пока нет равновесия.");
+        skiLesson("4. Остановка","На пологом учебном участке потренируй торможение плугом под контролем инструктора: носки лыж ближе, пятки шире, давление на внутренние рёбра. Не допускай скрещивания носков.","Выходить на спуск, пока не умеешь останавливаться и поворачивать.");
+        button("Урок классического хода",YELLOW,()->showSkiTechnique(false));button("Урок конькового хода",BLUE,()->showSkiTechnique(true));addRestControls();button("К лыжным программам",PURPLE,this::showSki);
+    }
+    private void showSkiTechnique(boolean skate){
+        page=3;begin();heading(skate?"КОНЬКОВЫЙ ХОД":"КЛАССИЧЕСКИЙ ХОД","Ноги • перенос веса • палки");
+        ExerciseMedia.Item item=ExerciseMedia.find(skate?"Коньковый ход":"Лыжи");addMotion(item,310);muscleText(item);
+        if(skate){
+            skiLesson("1. Постановка лыж","Лыжи образуют V: носки слегка разведены, колени мягкие, корпус собран. Угол подбирай по скорости и рельефу.","Слишком широко разводить лыжи, держать вес между ними.");
+            skiLesson("2. Отталкивание","Перенеси вес на опорную лыжу. Оттолкнись внутренним ребром другой лыжи в сторону, не только назад.","Толкаться носком, не переносить таз над опорной ногой.");
+            skiLesson("3. Скольжение","Перенеси таз над новой опорной лыжей и скользи, удерживая баланс. Подведи свободную ногу без широкого маха.","Заваливать колено внутрь, торопиться переставлять ноги.");
+            skiLesson("4. Палки","Сначала освой перенос веса без палок. Затем добавь согласованное отталкивание двумя палками в удобном ритме.","Ставить палки далеко в стороны, тянуть только руками.");
+        }else{
+            skiLesson("1. Постановка лыж","Обе лыжи параллельны в лыжне. Колени мягкие; сохраняй равновесие над опорной лыжей.","Разворачивать носки наружу, как в коньковом ходе.");
+            skiLesson("2. Толчок ногой","На лыже, которая держит снег, перенеси вес и оттолкнись назад-вниз. Скользи на другой лыже.","Опираться сразу на обе ноги, отталкиваться без переноса веса.");
+            skiLesson("3. Перенос веса","Переноси таз над скользящей лыжей. Подтяни свободную ногу вперёд без чрезмерного шага.","Выбрасывать лыжу слишком далеко, садиться назад.");
+            skiLesson("4. Работа палками","В попеременном двухшажном ходе противоположная рука и нога работают согласованно, палка помогает продвижению.","Одноимённая рука и нога в попеременном ходе, слишком ранний толчок руками.");
+        }
+        text("Осваивай движения по одному. Анимация помогает понять фазы, но не заменяет инструктора и безопасный учебный участок.",14,MUTED,false);
+        addRestControls();button("Начать программу после освоения техники",YELLOW,()->startRun(skate?4:3));button("К лыжам",BLUE,this::showSki);
     }
     private void startRun(int id){
         if(runPlan>=0){showRunActive();return;}if(session||guidedPlan>=0){Toast.makeText(this,"Сначала заверши активную тренировку",Toast.LENGTH_LONG).show();return;}

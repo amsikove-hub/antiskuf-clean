@@ -1,0 +1,1 @@
+Beginner ski lessons: parallel classic vs V-shaped skate, balance, pole timing and controlled braking; green correct and red mistakes; catalog images when bundled. Personal media embedded in locally signed APK; no separate import needed.
