@@ -1,0 +1,1 @@
+Lightning family hero adapted to user-approved pointing reference; live daily ring, gradient wordmark, working start, settings, sports and technique shortcuts, preserved all other screens. Personal media bundled locally; not posted publicly.

@@ -137,11 +137,11 @@ public class MainActivity extends Activity {
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int border) {
-        GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff121024}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(18)); d.setStroke(dp(2),border); return d;
+        GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff080f24}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(13)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
         clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
-        shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff11132a,0xff080911,0xff200e32}));homeNav=false;
+        shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07132d,0xff060914,0xff250a36}));Bitmap lightning=assetBitmap("personal/lightning.jpg");if(lightning!=null)shell.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(),lightning));homeNav=false;
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(10),dp(8),dp(10),dp(12));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(shell);
     }
@@ -192,25 +192,44 @@ public class MainActivity extends Activity {
     private View heroCrown(){
         return new View(this){final Paint p=new Paint(3);@Override protected void onDraw(Canvas c){float w=getWidth(),h=getHeight();c.save();c.translate(w/2f,h/2f);float u=Math.min(w/56f,h/30f);c.scale(u,u);p.setColor(0xffffdf30);p.setStrokeWidth(2.4f);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path path=new Path();path.moveTo(-25,-8);path.lineTo(-12,1);path.lineTo(0,-12);path.lineTo(12,1);path.lineTo(25,-8);path.lineTo(19,10);path.lineTo(-19,10);path.close();c.drawPath(path,p);c.drawLine(-19,14,19,14,p);c.restore();}};
     }
+    private void heroPlace(FrameLayout parent,View child,int width,int height,int gravity,int left,int top,int right,int bottom){
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(width,height,gravity);lp.setMargins(left,top,right,bottom);parent.addView(child,lp);
+    }
+    private void homeTechnique(String title,String id,String category,int accent){
+        sportTile(title,"Техника • мышцы • ошибки","motion/"+id+".jpg",accent,()->{ExerciseMedia.Item item=ExerciseMedia.find(title);if(item!=null)showExercise(item);else showExerciseCategory(category);});
+    }
     private void showHome(){
         page=0;begin();
-        LinearLayout outer=panel(MAGENTA);outer.setPadding(dp(7),dp(6),dp(7),dp(7));LinearLayout prior=content;content=outer;
-        FrameLayout top=new FrameLayout(this);content.addView(top,new LinearLayout.LayoutParams(-1,dp(34)));
-        View crown=heroCrown();top.addView(crown,new FrameLayout.LayoutParams(dp(54),dp(30),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
-        TextView menu=heroLabel("☰",23,WHITE,false);top.addView(menu,new FrameLayout.LayoutParams(dp(44),dp(34),Gravity.TOP|Gravity.LEFT));menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
-        TextView settings=heroLabel("⚙",24,WHITE,false);top.addView(settings,new FrameLayout.LayoutParams(dp(44),dp(34),Gravity.TOP|Gravity.RIGHT));settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
-        TextView brand=heroLabel("АНТИСКУФ",43,WHITE,true);brand.setShadowLayer(dp(9),0,dp(1),MAGENTA);brand.setSingleLine(true);content.addView(brand,new LinearLayout.LayoutParams(-1,dp(48)));
-        TextView tagline=heroLabel("СПОРТ • ЗДОРОВЬЕ • ХАРАКТЕР 40+",13,YELLOW,true);content.addView(tagline,new LinearLayout.LayoutParams(-1,dp(23)));
-        FrameLayout portrait=new FrameLayout(this);int width=getResources().getDisplayMetrics().widthPixels-dp(34);int height=Math.round(width*.98f);content.addView(portrait,new LinearLayout.LayoutParams(-1,height));
-        ImageView image=new ImageView(this);Bitmap cover=assetBitmap("personal/hero.jpg");if(cover==null)cover=localBitmap("cover.jpg");image.setImageBitmap(cover);image.setScaleType(ImageView.ScaleType.FIT_XY);image.setContentDescription("Семейная обложка");portrait.addView(image,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout slogan=new LinearLayout(this);slogan.setOrientation(LinearLayout.VERTICAL);slogan.setGravity(Gravity.CENTER);slogan.setPadding(dp(2),0,dp(4),0);
-        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(Math.round(width*.32f),-1,Gravity.RIGHT|Gravity.CENTER_VERTICAL);portrait.addView(slogan,sp);
-        TextView first=heroLabel("В ЛЮБОМ\nВОЗРАСТЕ\nМОЖНО СТАТЬ",15,WHITE,true);first.setShadowLayer(dp(2),0,0,BG);slogan.addView(first,new LinearLayout.LayoutParams(-1,-2));
-        TextView last=heroLabel("ЛУЧШЕЙ\nВЕРСИЕЙ\nСЕБЯ!",20,YELLOW,true);last.setShadowLayer(dp(3),0,0,BG);slogan.addView(last,new LinearLayout.LayoutParams(-1,-2));
-        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showGuidePlans();});content=prior;
+        FrameLayout hero=new FrameLayout(this);hero.setBackground(shape(0xff080f24,BLUE));hero.setClipToOutline(true);
+        int width=getResources().getDisplayMetrics().widthPixels-dp(20);int height=Math.round(width*1.12f);
+        content.addView(hero,new LinearLayout.LayoutParams(-1,height));
+        ImageView image=new ImageView(this);Bitmap cover=assetBitmap("personal/pointing.jpg");if(cover==null)cover=localBitmap("cover.jpg");image.setImageBitmap(cover);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setContentDescription("Семейная обложка");hero.addView(image,new FrameLayout.LayoutParams(-1,-1));
+        View shade=new View(this);shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xc900071b,0x0000071b,0x0000071b,0xdb03081a}));hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        View crown=heroCrown();heroPlace(hero,crown,dp(54),dp(29),Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(6),0,0);
+        TextView menu=heroLabel("☰",23,WHITE,false);heroPlace(hero,menu,dp(44),dp(44),Gravity.TOP|Gravity.LEFT,dp(2),0,0,0);menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
+        TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(hero,settings,dp(44),dp(44),Gravity.TOP|Gravity.RIGHT,0,0,dp(2),0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
+        TextView brand=heroLabel("АНТИСКУФ",43,WHITE,true);brand.setShadowLayer(dp(4),0,dp(2),0xffd632ff);brand.setSingleLine(true);heroPlace(hero,brand,-1,dp(49),Gravity.TOP,dp(5),dp(34),dp(5),0);
+        brand.post(()->{float w=brand.getPaint().measureText(brand.getText().toString());brand.getPaint().setShader(new LinearGradient(0,0,Math.max(1,w),brand.getTextSize(),new int[]{0xfff8f6ff,0xfff8f6ff,0xff21e1ff,0xffb13cff},new float[]{0f,.45f,.72f,1f},Shader.TileMode.CLAMP));brand.invalidate();});
+        TextView tagline=heroLabel("СПОРТ • ЗДОРОВЬЕ • ХАРАКТЕР 40+",12,YELLOW,true);heroPlace(hero,tagline,-1,dp(19),Gravity.TOP,0,dp(82),0,0);
+        LinearLayout slogan=new LinearLayout(this);slogan.setOrientation(LinearLayout.VERTICAL);slogan.setGravity(Gravity.LEFT);
+        TextView first=heroLabel("После 40 —\nжизнь только",19,WHITE,true);first.setGravity(Gravity.LEFT);first.setShadowLayer(dp(3),0,0,BG);slogan.addView(first);
+        TextView last=heroLabel("начинается!",21,YELLOW,true);last.setGravity(Gravity.LEFT);last.setShadowLayer(dp(3),0,0,BG);slogan.addView(last);
+        heroPlace(hero,slogan,Math.round(width*.44f),-2,Gravity.TOP|Gravity.LEFT,dp(12),dp(106),0,0);
+        TextView bottom=heroLabel("ДВИГАЙСЯ. ТРЕНИРУЙСЯ. МОЛОДЕЙ!",13,YELLOW,true);bottom.setShadowLayer(dp(3),0,0,BG);heroPlace(hero,bottom,-1,dp(24),Gravity.BOTTOM,0,0,0,dp(57));
+        Button start=new Button(this);start.setText(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶");start.setAllCaps(false);start.setTextSize(17);start.setTypeface(Typeface.DEFAULT,Typeface.BOLD_ITALIC);start.setTextColor(BG);GradientDrawable gold=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xfffff477,0xffffcd20});gold.setCornerRadius(dp(16));start.setBackground(gold);heroPlace(hero,start,-1,dp(48),Gravity.BOTTOM,dp(9),0,dp(9),dp(7));start.setOnClickListener(v->{if(session||guidedPlan>=0)showTimer();else showSports();});
         compactRow(new String[]{"План дня","МПК / форма","Часы / BLE"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
         compactRow(new String[]{"Таймер отдыха","Привычки","Мой профиль"},new Runnable[]{this::showRestPage,this::showHabits,this::showNutritionProfile});
-        inPanel(BLUE,()->{text("МОЙ ПРОГРЕСС",16,WHITE,true);text(done()+" из 5 действий сегодня",19,YELLOW,true);ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(5);p.setProgress(done());p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(7)));heart=text(monitor.pulseText(),19,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);});
+        inPanel(MAGENTA,()->{
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            final int count=done();View ring=new View(this){final Paint p=new Paint(3);@Override protected void onDraw(Canvas c){float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y)-dp(7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(6));p.setColor(0xff283950);c.drawCircle(x,y,r,p);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xff16de8b);c.drawArc(x-r,y-r,x+r,y+r,-90,count*72,false,p);p.setStyle(Paint.Style.FILL);p.setColor(WHITE);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));c.drawText((count*20)+"%",x,y+dp(6),p);}};
+            ring.setContentDescription("План дня выполнен на "+(count*20)+" процентов");row.addView(ring,new LinearLayout.LayoutParams(dp(79),dp(79)));
+            LinearLayout stats=new LinearLayout(this);stats.setOrientation(LinearLayout.VERTICAL);row.addView(stats,new LinearLayout.LayoutParams(0,-2,1));LinearLayout old=content;content=stats;text("ПЛАН НА СЕГОДНЯ",16,WHITE,true);text(count+" из 5 действий",19,YELLOW,true);heart=text(monitor.pulseText(),17,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);content=old;row.setOnClickListener(v->showPlan());
+        });
+        text("ТЕХНИКА • ТВОИ УПРАЖНЕНИЯ",16,BLUE,true);
+        homeTechnique("Подтягивания","pull","Турник",BLUE);
+        homeTechnique("Отжимания","push","Отжимания",MAGENTA);
+        homeTechnique("Приседания","squat","Ноги",BLUE);
+        compactRow(new String[]{"Все упражнения","Мои достижения"},new Runnable[]{this::showExercises,this::showHistory});
         navBar(0);
     }
     private void showRestPage(){page=3;begin();heading("ОТДЫХ","Таймер для любой тренировки");addRestControls();button("На главную",YELLOW,this::showHome);}
