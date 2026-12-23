@@ -133,21 +133,22 @@ public class MainActivity extends Activity {
         }
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         outdoor=new OutdoorTracker(this);if(state!=null){outdoor.restore(state);skiCadence=state.getInt("skiCadence",0);}
-        voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;});
+        voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)prepareOfflineVoice();});
         if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");circuitRounds=state.getInt("circuitRounds",3);circuitRest=state.getInt("circuitRest",150);guideRestActual=state.getInt("guideRestActual",guidedRestSeconds);circuitTargets=state.getIntArray("circuitTargets");try{guideLog=new JSONArray(state.getString("guideLog","[]"));}catch(Exception ignored){}}
         if(guidedPlan==CUSTOM_PLAN){try{String[] names=state.getStringArray("customNames");if(names==null||circuitTargets==null||!CustomLogic.valid(circuitRounds,guidedRestSeconds,circuitRest,circuitTargets)||names.length!=circuitTargets.length||guidedStep<0||guidedStep>=names.length||guidedSet<0||guidedSet>=circuitRounds)throw new IllegalArgumentException();for(String name:names)if(!customAllowed(ExerciseMedia.find(name)))throw new IllegalArgumentException();guidePlans[CUSTOM_PLAN]=names.clone();guideTargets[CUSTOM_PLAN]=circuitTargets.clone();}catch(Exception invalid){guidedPlan=-1;guidedRunning=false;guidedRest=false;session=false;started=0;accumulated=0;Toast.makeText(this,"Не удалось восстановить незавершённый комплекс",Toast.LENGTH_LONG).show();}}
         monitor = new HeartMonitor(this, this::updateHeart);
         if(state!=null){freeRestUntil=state.getLong("freeRestUntil");runPlan=state.getInt("runPlan",-1);runPhase=state.getInt("runPhase");runPhaseEnd=state.getLong("runPhaseEnd");runPaused=state.getLong("runPaused");}
         if(state!=null&&runPlan<0&&isOutdoorSport()&&started!=0){accumulated+=Math.max(0,SystemClock.elapsedRealtime()-started);started=0;}if(runPlan>=0){if(started!=0){long now=SystemClock.elapsedRealtime();accumulated+=Math.max(0,now-started);started=0;runPaused=Math.max(1,runPhaseEnd-now);}showRunActive();}else if(guidedPlan>=0)showGuide();else if(state==null && packReady()) showSplash(); else if(session)showTimer();else showHome();
     }
-    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(onlineTask!=null)onlineTask.cancel(true);onlineExecutor.shutdownNow(); if(monitor!=null) monitor.close(); stopRunService(); if(outdoor!=null){outdoor.setPreview(false);outdoor.stop();} if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
+    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); stopListening(); if(onlineTask!=null)onlineTask.cancel(true);onlineExecutor.shutdownNow(); if(monitor!=null) monitor.close(); stopRunService(); if(outdoor!=null){outdoor.setPreview(false);outdoor.stop();} if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==OFFLINE_MIC){if(assistantScreen&&results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)askByVoice();else if(listeningStatus!=null)listeningStatus.setText("Разреши микрофон или напиши вопрос.");return;}
         if(code==HeartMonitor.REQUEST && monitor!=null) monitor.afterPermission();
         if(code==OutdoorTracker.REQUEST){outdoorPermissionAsked=true;syncOutdoor();if(runPlan>=0&&page==8)showRunActive();else if(runDashboard)showRunDashboard();}
     }
     @Override protected void onStart() { super.onStart(); foreground=true;if(backgroundRun()&&RunService.endedAt>0){accumulated+=Math.max(0,RunService.endedAt-started);started=0;RunService.endedAt=0;Toast.makeText(this,"Фоновая запись остановлена. Продолжи тренировку вручную.",Toast.LENGTH_LONG).show();} handler.removeCallbacks(tick);if(refreshRunOnResume){refreshRunOnResume=false;if(runPlan>=0&&page==8)showRunActive();}if(runDashboard&&runPlan<0)showRunDashboard();handler.post(tick); }
-    @Override protected void onStop() { if(altitude!=null)altitude.dismiss(); foreground=false; handler.removeCallbacks(tick); boolean keep=backgroundRun()&&RunService.armed();if(outdoor!=null){outdoor.setPreview(false);if(!keep)outdoor.stop();}getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    @Override protected void onStop() { if(altitude!=null)altitude.dismiss(); foreground=false;stopListening(); handler.removeCallbacks(tick); boolean keep=backgroundRun()&&RunService.armed();if(outdoor!=null){outdoor.setPreview(false);if(!keep)outdoor.stop();}getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(!keep&&isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0){runPaused=Math.max(1,runPhaseEnd-now);refreshRunOnResume=true;}}
         super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -158,6 +159,7 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff080f24}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(13)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
+        stopListening();assistantScreen=false;listeningStatus=null;
         onlineGeneration++;if(onlineTask!=null){onlineTask.cancel(true);onlineTask=null;}
         catalogBack=null;swipeTracking=false;runDashboard=false;runSatellite=null;runAltitude=null;if(outdoor!=null)outdoor.setPreview(false);
         if(devices!=null&&monitor!=null)monitor.stopScan();
@@ -419,30 +421,73 @@ public class MainActivity extends Activity {
         });
     }
     private int splashGeneration;
+    private static final int OFFLINE_MIC=3102;
+    private android.speech.SpeechRecognizer localRecognizer;
+    private TextView listeningStatus;
+    private boolean assistantScreen=false;
+    private boolean offlineVoiceReady=false;
+    private void stopListening(){
+        if(localRecognizer!=null){try{localRecognizer.cancel();localRecognizer.destroy();}catch(RuntimeException ignored){}localRecognizer=null;}
+    }
+    private void prepareOfflineVoice(){
+        if(voice==null)return;
+        voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;
+        try{
+            java.util.Set<android.speech.tts.Voice> available=voice.getVoices();
+            android.speech.tts.Voice best=null;
+            if(available!=null)for(android.speech.tts.Voice candidate:available){
+                if(!"ru".equals(candidate.getLocale().getLanguage())||candidate.isNetworkConnectionRequired()||
+                    candidate.getFeatures().contains("notInstalled"))continue;
+                if(best==null||candidate.getQuality()>best.getQuality())best=candidate;
+            }
+            offlineVoiceReady=best!=null&&voice.setVoice(best)==TextToSpeech.SUCCESS;
+            if(offlineVoiceReady)voiceReady=true;
+        }catch(RuntimeException ignored){offlineVoiceReady=false;}
+    }
     private void askByVoice(){
         if(voice!=null)voice.stop();
-        Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Привет! Задай свой вопрос.");
-        try {startActivityForResult(intent,ASK_BY_VOICE);}
-        catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"Распознавание речи недоступно. Введи вопрос вручную.",Toast.LENGTH_LONG).show();}
+        if(localRecognizer!=null){stopListening();if(listeningStatus!=null)listeningStatus.setText("Запись остановлена. Нажми, чтобы начать снова.");return;}
+        if(android.os.Build.VERSION.SDK_INT<31||!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){
+            if(listeningStatus!=null)listeningStatus.setText("Локальное распознавание недоступно. Установи русский пакет речи в настройках Android или напиши вопрос.");
+            return;
+        }
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},OFFLINE_MIC);return;
+        }
+        try{
+            localRecognizer=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            localRecognizer.setRecognitionListener(new android.speech.RecognitionListener(){
+                public void onReadyForSpeech(Bundle p){if(listeningStatus!=null)listeningStatus.setText("Слушаю…");}
+                public void onBeginningOfSpeech(){if(listeningStatus!=null)listeningStatus.setText("Говори, я слушаю…");}
+                public void onRmsChanged(float v){}
+                public void onBufferReceived(byte[] b){}
+                public void onEndOfSpeech(){if(listeningStatus!=null)listeningStatus.setText("Распознаю вопрос…");}
+                public void onError(int e){stopListening();if(listeningStatus!=null)listeningStatus.setText("Не удалось распознать речь. Проверь русский офлайн-пакет и попробуй снова.");}
+                public void onResults(Bundle b){java.util.ArrayList<String> words=b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);stopListening();if(!assistantScreen)return;if(words!=null&&!words.isEmpty()&&!words.get(0).trim().isEmpty())showAssistantQuestion(words.get(0).trim());else if(listeningStatus!=null)listeningStatus.setText("Повтори вопрос или напиши текст.");}
+                public void onPartialResults(Bundle b){}
+                public void onEvent(int t,Bundle b){}
+            });
+            Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1);
+            if(listeningStatus!=null)listeningStatus.setText("Подготовка микрофона…");
+            localRecognizer.startListening(intent);
+        }catch(RuntimeException e){stopListening();if(listeningStatus!=null)listeningStatus.setText("Микрофон недоступен. Введи вопрос текстом.");}
     }
     private void showAssistant(){showAssistantQuestion("");}
     private void showAssistantQuestion(String question){
         if(voice!=null)voice.stop();
-        page=3;begin();catalogToolbar(this::showHome);heading("ИИ-ПОМОЩНИК",onlineEnabled?"Голос и текст • онлайн-модель":"Голос и текст • спортивный режим");
+        page=3;begin();assistantScreen=true;catalogToolbar(this::showHome);heading("ИИ-ПОМОЩНИК",onlineEnabled?"Голос и текст • онлайн-модель":"Офлайн • голос и текст");
         text("Привет! Задавай вопросы голосом или текстом.",17,WHITE,true);
-        text(onlineEnabled?"Онлайн-режим: текст вопроса передаётся настроенному серверу.":"Без интернета: спортивные советы по справочнику и дневнику. Для общих вопросов подключи языковую модель.",14,MUTED,false);
-        button(onlineEnabled?"Настройки онлайн-модели":"Подключить языковую модель",PURPLE,this::configureOnlineAssistant);
-        dailyCoachCard();
+        button("🎙 НАЖМИ И ГОВОРИ",YELLOW,this::askByVoice);
+        listeningStatus=text("Нажми один раз, произнеси вопрос — ответ появится автоматически.",14,MUTED,false);
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});query.setText(question);content.addView(query);
-        button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
-        button("🎙 ЗАДАТЬ ВОПРОС ГОЛОСОМ",BLUE,this::askByVoice);
+        button("Отправить текст",BLUE,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         final boolean autoVoice=prefs.getBoolean("assistant_auto_voice",true);
         compactRow(new String[]{autoVoice?"Голос: включён":"Голос: выключен","Остановить голос"},new Runnable[]{()->{prefs.edit().putBoolean("assistant_auto_voice",!autoVoice).apply();showAssistantQuestion("");},()->{if(voice!=null)voice.stop();}});
-        text("Речь распознаёт системный сервис Android. Он может использовать интернет.",13,MUTED,false);
+        if(!offlineVoiceReady)text("Для озвучивания без сети нужен установленный русский голос Android. Текстовые ответы работают сразу.",13,MUTED,false);
         if(!question.trim().isEmpty()&&onlineEnabled&&AssistantLogic.intent(question)!=AssistantLogic.URGENT){
             requestOnlineAnswer(question.length()>2000?question.substring(0,2000):question,autoVoice);
         }else if(!question.trim().isEmpty()){
@@ -454,6 +499,9 @@ public class MainActivity extends Activity {
                 if(autoVoice)speakAssistant(fullAnswer);
             }
         }
+        text("Спортивные инструменты",17,BLUE,true);
+        button(onlineEnabled?"Настройки онлайн-модели":"Дополнительно: онлайн-модель",PURPLE,this::configureOnlineAssistant);
+        dailyCoachCard();
         compactRow(new String[]{"Спорт-аналитика","Анализ фото"},new Runnable[]{()->showSportLab(false,7),this::showBodyCoach});
         button("ЖИВОЙ ТРЕНЕР • камера",YELLOW,()->{if(session||guidedPlan>=0){new AlertDialog.Builder(this).setMessage("Сначала заверши активную тренировку. Камера пока работает в отдельном режиме.").setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}startActivity(new Intent(this,LiveCoachActivity.class));});
         button("Фотодневник • до и после",BLUE,this::showPhotoDiary);
@@ -621,7 +669,7 @@ public class MainActivity extends Activity {
         if(assistantSpeech!=null)assistantSpeech.append(message).append("\n");
     }
     private void speakAssistant(String message){
-        if(voice==null||!voiceReady){Toast.makeText(this,"Русский голос недоступен. Ответ доступен текстом.",Toast.LENGTH_SHORT).show();return;}
+        if(voice==null||!offlineVoiceReady){Toast.makeText(this,"Установи русский офлайн-голос Android. Ответ доступен текстом.",Toast.LENGTH_LONG).show();return;}
         int limit=Math.min(3000,TextToSpeech.getMaxSpeechInputLength());
         for(int start=0;start<message.length();){int end=Math.min(message.length(),start+limit);if(end<message.length()){int space=message.lastIndexOf(' ',end);if(space>start)end=space;}voice.speak(message.substring(start,end),start==0?TextToSpeech.QUEUE_FLUSH:TextToSpeech.QUEUE_ADD,null,"assistant-"+SystemClock.elapsedRealtime()+"-"+start);start=end;}
     }
@@ -765,7 +813,7 @@ public class MainActivity extends Activity {
         button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
     }
-    private boolean hasExerciseMotion(ExerciseMedia.Item item){return assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg");}
+    private boolean hasExerciseMotion(ExerciseMedia.Item item){return item!=null;}
     private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
     private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
     private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
@@ -789,27 +837,30 @@ public class MainActivity extends Activity {
     }
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
-        if(!assetExists("verified_motion/"+item.id+"/0.jpg")&&!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
-            if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=LegacyMedia.open(this,"motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
-            text(assetExists("motion/"+item.id+".jpg")?"Пока доступна иллюстрация и текстовый разбор техники.":"Пока доступен текстовый разбор техники.",14,MUTED,false);return;
-        }
-        ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
-        compactRow(new String[]{"Пауза / пуск","Скорость ½ / 1×"},new Runnable[]{player::toggle,player::speed});
+        android.widget.FrameLayout holder=new android.widget.FrameLayout(this);
+        content.addView(holder,new LinearLayout.LayoutParams(-1,dp(height)));
+        TechniqueMotion rig=new TechniqueMotion(this,item.id);
+        holder.addView(rig,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        final ExerciseMedia.Player[] photo={null};
+        final boolean[] picture={false};
+        compactRow(new String[]{"Пауза / пуск","Скорость ½ / 1×"},new Runnable[]{()->{if(picture[0]&&photo[0]!=null)photo[0].toggle();else rig.toggle();},()->{if(picture[0]&&photo[0]!=null)photo[0].speed();else rig.speed();}});
         if(height>=180){
-            android.widget.SeekBar bar=new android.widget.SeekBar(this);
-            bar.setContentDescription("Фаза движения в процентах");
-            bar.setMax(100);
-            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-                public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){if(user)player.seek(v);}
+            android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(100);
+            bar.setContentDescription("Фаза движения");bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){if(user){if(picture[0]&&photo[0]!=null)photo[0].seek(v);else rig.seek(v);}}
                 public void onStartTrackingTouch(android.widget.SeekBar b){}
                 public void onStopTrackingTouch(android.widget.SeekBar b){}
-            });
-            text("Выбери фазу движения • ползунок ставит показ на паузу",13,MUTED,false);
-            content.addView(bar,content.indexOfChild(player)+1,new LinearLayout.LayoutParams(-1,dp(48)));
+            });content.addView(bar,new LinearLayout.LayoutParams(-1,dp(38)));
         }
-        if(player.hasFrames())compactRow(new String[]{"‹ Кадр","Кадр ›"},new Runnable[]{()->player.step(-1),()->player.step(1)});
-        if(player.hasSmooth()){button("Плавные / исходные кадры",BLUE,player::mode);text("Плавный режим использует отдельно подготовленные кадры. Для изучения точной позы можно переключиться на исходные фазы.",13,MUTED,false);}
-        else text("Учебные фазы движения. Можно остановить анимацию и рассмотреть кадр.",13,MUTED,false);
+        compactRow(new String[]{"‹ Фаза","Фаза ›"},new Runnable[]{()->{if(picture[0]&&photo[0]!=null)photo[0].step(-1);else rig.step(-1);},()->{if(picture[0]&&photo[0]!=null)photo[0].step(1);else rig.step(1);}});
+        if(assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg")){
+            button("Плавная схема / прежние кадры",BLUE,()->{
+                holder.removeAllViews();picture[0]=!picture[0];
+                if(picture[0]){if(photo[0]==null)photo[0]=new ExerciseMedia.Player(this,item.id);holder.addView(photo[0],new android.widget.FrameLayout.LayoutParams(-1,-1));}
+                else holder.addView(rig,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            });
+        }
+        text("Учебная схема • не оценка индивидуальной техники. Изучай описание упражнения.",13,MUTED,false);
     }
     private void showExercise(ExerciseMedia.Item item){if(item==null){showExercises();return;}showExercise(item,()->showExerciseCategory(item.category));}
     private void showExercise(ExerciseMedia.Item item,Runnable parent){
