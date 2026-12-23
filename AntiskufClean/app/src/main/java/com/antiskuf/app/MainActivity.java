@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         if(code==HeartMonitor.REQUEST && monitor!=null) monitor.afterPermission();
         if(code==OutdoorTracker.REQUEST){outdoorPermissionAsked=true;syncOutdoor();if(runPlan>=0&&page==8)showRunActive();else if(runDashboard)showRunDashboard();}
     }
-    @Override protected void onStart() { super.onStart(); foreground=true;if(backgroundRun()&&RunService.endedAt>0){accumulated+=Math.max(0,RunService.endedAt-started);started=0;RunService.endedAt=0;} handler.removeCallbacks(tick);if(refreshRunOnResume){refreshRunOnResume=false;if(runPlan>=0&&page==8)showRunActive();}if(runDashboard&&runPlan<0)showRunDashboard();handler.post(tick); }
+    @Override protected void onStart() { super.onStart(); foreground=true;if(backgroundRun()&&RunService.endedAt>0){accumulated+=Math.max(0,RunService.endedAt-started);started=0;RunService.endedAt=0;Toast.makeText(this,"Фоновая запись остановлена. Продолжи тренировку вручную.",Toast.LENGTH_LONG).show();} handler.removeCallbacks(tick);if(refreshRunOnResume){refreshRunOnResume=false;if(runPlan>=0&&page==8)showRunActive();}if(runDashboard&&runPlan<0)showRunDashboard();handler.post(tick); }
     @Override protected void onStop() { foreground=false; handler.removeCallbacks(tick); boolean keep=backgroundRun()&&RunService.armed();if(outdoor!=null){outdoor.setPreview(false);if(!keep)outdoor.stop();}getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(!keep&&isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0){runPaused=Math.max(1,runPhaseEnd-now);refreshRunOnResume=true;}}
         super.onStop(); }
@@ -876,8 +876,8 @@ public class MainActivity extends Activity {
     private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.startsWith("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions(this);}}
     private void syncOutdoor(){
-        if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();outdoor.setSkiing(sport.startsWith("Лыжи"));outdoor.setPreview(foreground&&runDashboard);if(active)outdoor.start(elapsed());else outdoor.stop();
-        if(active&&!(backgroundRun()&&RunService.armed()))getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(outdoor==null)return;boolean active=(foreground||backgroundRun()&&RunService.armed())&&session&&started!=0&&isOutdoorSport();outdoor.setSkiing(sport.startsWith("Лыжи"));outdoor.setPreview(foreground&&runDashboard);if(active)outdoor.start(elapsed());else outdoor.stop();
+        if(foreground&&active&&!(backgroundRun()&&RunService.armed()))getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));String[] values=outdoorValues[0]!=null?outdoor.liveText(elapsed()).split("\\n"):new String[0];for(int i=0;i<Math.min(values.length,outdoorValues.length);i++){if(outdoorValues[i]!=null){int colon=values[i].indexOf(": ");outdoorValues[i].setText(colon>=0?values[i].substring(colon+2):values[i]);}}
         if(sport.startsWith("Лыжи")){if(outdoorValues[1]!=null)outdoorValues[1].setText("—");if(outdoorValues[5]!=null)outdoorValues[5].setText(skiCadence>0?skiCadence+" • вручную":"—");}if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());if(runSatellite!=null)runSatellite.setText(outdoor.satelliteText());if(runAltitude!=null)runAltitude.setText("Высота GPS: "+outdoor.altitudeText()+" • точность: "+outdoor.accuracyText());
         if(outdoorMap!=null){outdoorMap.setRoute(outdoor.points());if(outdoor.points().isEmpty())outdoorMap.setPreview(outdoor.preview());}
@@ -1381,7 +1381,7 @@ public class MainActivity extends Activity {
         button("Отключить датчик",PURPLE,monitor::disconnect);
         text("Устройства со стандартной передачей пульса (Heart Rate)",17,WHITE,true);
         devices=new LinearLayout(this); devices.setOrientation(LinearLayout.VERTICAL); content.addView(devices);
-        text("Надень и активируй датчик. Часы должны поддерживать передачу пульса по Bluetooth Low Energy (BLE). Показания поступают только от подключённого датчика. Фоновая запись пока не поддерживается.",14,MUTED,false);
+        text("Надень и активируй датчик. Часы должны поддерживать передачу пульса по Bluetooth Low Energy (BLE). Показания поступают только от подключённого датчика. При свободном беге и лыжах пульс учитывается в фоне, пока соединение и служба записи активны. На других тренировках фоновая запись не гарантируется.",14,MUTED,false);
         if(session)button("К текущей тренировке",YELLOW,()->{monitor.stopScan();showTimer();});button("На главную",YELLOW,() -> {monitor.stopScan(); showHome();}); updateHeart();
     }
     private void updateHeart() {
@@ -1391,8 +1391,13 @@ public class MainActivity extends Activity {
         if(heart!=null) heart.setText(monitor.pulseText());
         if(heartStatus!=null) heartStatus.setText(monitor.status());
         if(devices!=null) {
+            java.util.List<android.bluetooth.BluetoothDevice> found=monitor.devices();
+            java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+            for(android.bluetooth.BluetoothDevice device:found)labels.add(monitor.label(device));
+            if(labels.equals(devices.getTag()))return;
+            devices.setTag(labels);
             devices.removeAllViews();
-            for(android.bluetooth.BluetoothDevice device:monitor.devices()) {
+            for(android.bluetooth.BluetoothDevice device:found) {
                 Button b=new Button(this); b.setAllCaps(false); b.setText(monitor.label(device)); b.setTextColor(BLUE); b.setBackground(shape(SURFACE,BLUE));
                 b.setSoundEffectsEnabled(prefs.getBoolean("sound",true)); b.setHapticFeedbackEnabled(prefs.getBoolean("vibration",true));
                 LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,dp(4),0,dp(4)); devices.addView(b,p);
