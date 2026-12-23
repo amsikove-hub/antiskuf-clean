@@ -44,8 +44,8 @@ android {
     buildTypes {
         debug {
             if (providers.gradleProperty('migrationBuild').orNull == 'true') {
-                applicationIdSuffix '.v031'
-                manifestPlaceholders = [appLabel: 'АНТИСКУФ 0.31']
+                applicationIdSuffix (providers.gradleProperty('separateFinal').orNull == 'true' ? '.v0311' : '.v031')
+                manifestPlaceholders = [appLabel: providers.gradleProperty('separateFinal').orNull == 'true' ? 'АНТИСКУФ 0.31.1' : 'АНТИСКУФ 0.31']
             }
         }
         release {
