@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
         if(state!=null){freeRestUntil=state.getLong("freeRestUntil");runPlan=state.getInt("runPlan",-1);runPhase=state.getInt("runPhase");runPhaseEnd=state.getLong("runPhaseEnd");runPaused=state.getLong("runPaused");}
         if(state!=null&&runPlan<0&&isOutdoorSport()&&started!=0){accumulated+=Math.max(0,SystemClock.elapsedRealtime()-started);started=0;}if(runPlan>=0){if(started!=0){long now=SystemClock.elapsedRealtime();accumulated+=Math.max(0,now-started);started=0;runPaused=Math.max(1,runPhaseEnd-now);}showRunActive();}else if(guidedPlan>=0)showGuide();else if(state==null && packReady()) showSplash(); else if(session)showTimer();else showHome();
     }
-    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(monitor!=null) monitor.close(); stopRunService(); if(outdoor!=null){outdoor.setPreview(false);outdoor.stop();} if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
+    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(onlineTask!=null)onlineTask.cancel(true);onlineExecutor.shutdownNow(); if(monitor!=null) monitor.close(); stopRunService(); if(outdoor!=null){outdoor.setPreview(false);outdoor.stop();} if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
         if(code==HeartMonitor.REQUEST && monitor!=null) monitor.afterPermission();
@@ -158,6 +158,7 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff080f24}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(13)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
+        onlineGeneration++;if(onlineTask!=null){onlineTask.cancel(true);onlineTask=null;}
         catalogBack=null;swipeTracking=false;runDashboard=false;runSatellite=null;runAltitude=null;if(outdoor!=null)outdoor.setPreview(false);
         if(devices!=null&&monitor!=null)monitor.stopScan();
         clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;java.util.Arrays.fill(outdoorValues,null);outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
@@ -378,6 +379,45 @@ public class MainActivity extends Activity {
     private String mediaStatus;
     private static final int ASK_BY_VOICE=3101;
     private StringBuilder assistantSpeech;
+    private String onlineEndpoint="",onlineToken="";
+    private boolean onlineEnabled=false;
+    private final java.util.concurrent.ExecutorService onlineExecutor=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private java.util.concurrent.Future<?> onlineTask;
+    private int onlineGeneration;
+    private void configureOnlineAssistant(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        EditText endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);endpoint.setHint("https://сервер/ask");endpoint.setText(onlineEndpoint);form.addView(endpoint);
+        EditText token=new EditText(this);token.setSingleLine(true);token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);token.setHint("Код доступа к серверу");token.setText(onlineToken);form.addView(token);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Подключить языковую модель").setMessage("При онлайн-ответе текст вопроса отправляется на указанный сервер. Фото, дневник и показания датчиков не передаются автоматически. Код доступа хранится только до закрытия приложения.").setView(form).setPositiveButton("Подключить",null).setNegativeButton("Отмена",null).setNeutralButton("Отключить",(d,w)->{onlineEnabled=false;onlineToken="";showAssistantQuestion("");}).create();
+        dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();
+            if(!OnlineAssistant.validEndpoint(url)){endpoint.setError("Нужен корректный HTTPS-адрес");return;}
+            if(key.isEmpty()||key.length()>512){token.setError("Введите код доступа");return;}
+            onlineEndpoint=url;onlineToken=key;onlineEnabled=true;dialog.dismiss();showAssistantQuestion("");
+        });
+    }
+    private void requestOnlineAnswer(String question,boolean autoVoice){
+        text("ТВОЙ ВОПРОС",13,BLUE,true);text(question,16,WHITE,false);
+        TextView result=text("Получаю ответ языковой модели…",17,WHITE,false);
+        final String[] lastAnswer={null};
+        button("🔊 Повторить ответ",BLUE,()->{if(lastAnswer[0]!=null)speakAssistant(lastAnswer[0]);});
+        button("Ответить без интернета",PURPLE,()->{onlineEnabled=false;showAssistantQuestion(question);});
+        final int request=++onlineGeneration;
+        final String endpoint=onlineEndpoint,token=onlineToken;
+        onlineTask=onlineExecutor.submit(()->{
+            String reply;
+            try{reply=OnlineAssistant.ask(endpoint,token,question);}
+            catch(Exception e){reply=null;}
+            final String answer=reply;
+            runOnUiThread(()->{
+                if(request!=onlineGeneration||isFinishing()||isDestroyed()||!result.isAttachedToWindow())return;
+                onlineTask=null;
+                if(answer==null){result.setText("Сервис ИИ недоступен. Проверь подключение или выбери ответ без интернета.");return;}
+                lastAnswer[0]=answer;result.setText(answer);
+                if(autoVoice&&foreground&&prefs.getBoolean("assistant_auto_voice",true))speakAssistant(answer);
+            });
+        });
+    }
     private int splashGeneration;
     private void askByVoice(){
         if(voice!=null)voice.stop();
@@ -392,17 +432,20 @@ public class MainActivity extends Activity {
     private void showAssistant(){showAssistantQuestion("");}
     private void showAssistantQuestion(String question){
         if(voice!=null)voice.stop();
-        page=3;begin();catalogToolbar(this::showHome);heading("ИИ-ПОМОЩНИК","Голос и текст • спортивный режим");
+        page=3;begin();catalogToolbar(this::showHome);heading("ИИ-ПОМОЩНИК",onlineEnabled?"Голос и текст • онлайн-модель":"Голос и текст • спортивный режим");
         text("Привет! Задавай вопросы голосом или текстом.",17,WHITE,true);
-        text("Помощник определяет тему по правилам и похожим фразам. Советы основаны на дневнике и справочнике. Медицинские вопросы обсуди с врачом.",14,MUTED,false);
+        text(onlineEnabled?"Онлайн-режим: текст вопроса передаётся настроенному серверу.":"Без интернета: спортивные советы по справочнику и дневнику. Для общих вопросов подключи языковую модель.",14,MUTED,false);
+        button(onlineEnabled?"Настройки онлайн-модели":"Подключить языковую модель",PURPLE,this::configureOnlineAssistant);
         dailyCoachCard();
-        EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
+        EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         button("🎙 ЗАДАТЬ ВОПРОС ГОЛОСОМ",BLUE,this::askByVoice);
         final boolean autoVoice=prefs.getBoolean("assistant_auto_voice",true);
         compactRow(new String[]{autoVoice?"Голос: включён":"Голос: выключен","Остановить голос"},new Runnable[]{()->{prefs.edit().putBoolean("assistant_auto_voice",!autoVoice).apply();showAssistantQuestion("");},()->{if(voice!=null)voice.stop();}});
         text("Речь распознаёт системный сервис Android. Он может использовать интернет.",13,MUTED,false);
-        if(!question.trim().isEmpty()){
+        if(!question.trim().isEmpty()&&onlineEnabled&&AssistantLogic.intent(question)!=AssistantLogic.URGENT){
+            requestOnlineAnswer(question.length()>2000?question.substring(0,2000):question,autoVoice);
+        }else if(!question.trim().isEmpty()){
             assistantSpeech=new StringBuilder();
             addAssistantAnswer(question);
             String fullAnswer=assistantSpeech.toString().trim();assistantSpeech=null;
@@ -579,7 +622,8 @@ public class MainActivity extends Activity {
     }
     private void speakAssistant(String message){
         if(voice==null||!voiceReady){Toast.makeText(this,"Русский голос недоступен. Ответ доступен текстом.",Toast.LENGTH_SHORT).show();return;}
-        voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"assistant-"+SystemClock.elapsedRealtime());
+        int limit=Math.min(3000,TextToSpeech.getMaxSpeechInputLength());
+        for(int start=0;start<message.length();){int end=Math.min(message.length(),start+limit);if(end<message.length()){int space=message.lastIndexOf(' ',end);if(space>start)end=space;}voice.speak(message.substring(start,end),start==0?TextToSpeech.QUEUE_FLUSH:TextToSpeech.QUEUE_ADD,null,"assistant-"+SystemClock.elapsedRealtime()+"-"+start);start=end;}
     }
     private void showTrainingTip(){
         if(guidedPlan<0)return;ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());String advice=guidedRest?"Отдыхай, пока дыхание не восстановится. Не торопись начинать следующий подход.":item==null?"Двигайся спокойно, оставляй 2–3 повторения в запасе.":item.good+"\n\nИзбегай: "+item.bad;
