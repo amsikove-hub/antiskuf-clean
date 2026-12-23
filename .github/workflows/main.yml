@@ -19,7 +19,7 @@ jobs:
       - name: Test workout transitions, pace, nutrition and fitness calculations
         run: |
           mkdir -p /tmp/antiskuf-tests
-          javac -encoding UTF-8 -d /tmp/antiskuf-tests AntiskufClean/app/src/main/java/com/antiskuf/app/{WorkoutLogic,NutritionData,FitnessData,CoachData,LapData,BackupRules,FrameTiming,AssistantLogic,CatalogNavigation}.java AntiskufClean/tests/LogicTest.java
+          javac -encoding UTF-8 -d /tmp/antiskuf-tests AntiskufClean/app/src/main/java/com/antiskuf/app/{WorkoutLogic,NutritionData,FitnessData,CoachData,LapData,BackupRules,FrameTiming,AssistantLogic,CatalogNavigation,RunMetrics}.java AntiskufClean/tests/LogicTest.java
           java -cp /tmp/antiskuf-tests com.antiskuf.app.LogicTest
       - run: gradle -p AntiskufClean :app:assembleDebug
       - uses: actions/upload-artifact@v4
