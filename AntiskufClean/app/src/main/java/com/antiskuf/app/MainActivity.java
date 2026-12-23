@@ -363,7 +363,8 @@ public class MainActivity extends Activity {
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         if(!question.trim().isEmpty())addAssistantAnswer(question);
-        compactRow(new String[]{"Бег и лыжи","Анализ фото"},new Runnable[]{this::showOutdoorCoach,this::showBodyCoach});
+        compactRow(new String[]{"Спорт-аналитика","Анализ фото"},new Runnable[]{()->showSportLab(false,7),this::showBodyCoach});
+        compactRow(new String[]{"Карта мышц","Бег и лыжи"},new Runnable[]{this::showMuscleMap,this::showOutdoorCoach});
         text("БЫСТРЫЕ ВОПРОСЫ",18,BLUE,true);
         compactRow(new String[]{"Что сегодня?","Как отдыхать?"},new Runnable[]{()->showAssistantQuestion("Что сегодня тренировать?"),()->showAssistantQuestion("Сколько отдыхать?")});
         compactRow(new String[]{"Мой прогресс","Как начать?"},new Runnable[]{()->showAssistantQuestion("Мой прогресс"),()->showAssistantQuestion("Как начать тренировки?")});
@@ -408,6 +409,55 @@ public class MainActivity extends Activity {
             detector=com.google.mlkit.vision.pose.PoseDetection.getClient(options);
             detector.process(image).addOnSuccessListener(pose->{if(output.isAttachedToWindow())output.setText(bodyPoseResult(pose));}).addOnFailureListener(error->{if(output.isAttachedToWindow())output.setText("Не удалось распознать позу. Попробуй другой снимок.");}).addOnCompleteListener(task->detector.close());
         }catch(Exception e){if(output.isAttachedToWindow())output.setText("Фото недоступно. Выбери другой снимок.");}
+    }
+    private void softenNewScreen(){
+        if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+            content.setAlpha(0.82f);
+            content.animate().alpha(1f).setDuration(160).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+    private final String[] muscleGroups={"Грудь","Спина","Плечи","Бицепс","Трицепс","Корпус","Ягодицы","Бёдра","Голень"};
+    private final String[][] muscleWords={{"грудн"},{"широч","ромбовид","трапец","спин"},{"дельт","плеч"},{"бицепс"},{"трицепс"},{"живот","корпус","пресс"},{"ягодич"},{"бедр","квадрицеп","приводящ","отводящ"},{"икр","голен","камбаловид"}};
+    private boolean muscleMatches(ExerciseMedia.Item item,int group){
+        String name=AssistantLogic.normalize(item.main);for(String w:muscleWords[group])if(name.contains(w))return true;return false;
+    }
+    private void showMuscleMap(){
+        page=3;begin();catalogToolbar(this::showExercises);heading("КАРТА МЫШЦ","Выбери основную группу мышц");
+        text("Выбор по анатомии упражнения, а не измерение работы мышц.",13,MUTED,false);
+        for(int i=0;i<3;i++){String[] labels=new String[3];Runnable[] actions=new Runnable[3];for(int j=0;j<3;j++){final int group=i*3+j;labels[j]=muscleGroups[group];actions[j]=()->showMuscleResults(group,0);}compactRow(labels,actions);}
+        button("Каталог всех упражнений",BLUE,this::showExercises);softenNewScreen();
+    }
+    private void showMuscleResults(int group,int requested){
+        page=3;begin();catalogToolbar(this::showMuscleMap);heading(muscleGroups[group],"Упражнения • основные работающие мышцы");
+        ArrayList<ExerciseMedia.Item> found=new ArrayList<>();for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(muscleMatches(item,group))found.add(item);
+        int pages=Math.max(1,(found.size()+3)/4),current=Math.max(0,Math.min(pages-1,requested));
+        text(found.size()+" упражнений • "+(current+1)+" / "+pages,15,BLUE,true);
+        for(int i=current*4;i<Math.min(found.size(),current*4+4);i++){ExerciseMedia.Item item=found.get(i);inPanel(BLUE,()->{text(item.name,18,WHITE,true);text(item.main,13,MUTED,false);button("Техника и мышцы",PURPLE,()->showExercise(item,()->showMuscleResults(group,current)));});}
+        if(current>0||current+1<pages)compactRow(new String[]{"‹ Назад","Далее ›"},new Runnable[]{()->showMuscleResults(group,current-1),()->showMuscleResults(group,current+1)});
+        button("Все группы мышц",BLUE,this::showMuscleMap);softenNewScreen();
+    }
+    private void showSportLab(boolean ski,int days){
+        page=3;begin();catalogToolbar(this::showHistory);heading("СПОРТ • АНАЛИТИКА","Только фактические данные дневника");
+        compactRow(new String[]{ski?"Бег":"✓ Бег",ski?"✓ Лыжи":"Лыжи"},new Runnable[]{()->showSportLab(false,days),()->showSportLab(true,days)});
+        compactRow(new String[]{days==7?"✓ 7 дней":"7 дней",days==30?"✓ 30 дней":"30 дней"},new Runnable[]{()->showSportLab(ski,7),()->showSportLab(ski,30)});
+        long now=System.currentTimeMillis(),period=days*86400000L,total=0,gpsTime=0,previous=0;double distance=0,previousDistance=0;int count=0,gpsCount=0,previousCount=0,maxPulse=0,pulseCount=0;long pulseSum=0;
+        JSONObject latest=null;JSONArray all=history();
+        for(int i=0;i<all.length();i++){JSONObject item=all.optJSONObject(i);if(item==null||!item.optString("sport").startsWith(ski?"Лыжи":"Бег"))continue;
+            long date=item.optLong("date"),age=now-date,dur=item.optLong("duration");if(date<=0||age<0||dur<=0)continue;
+            JSONObject o=item.optJSONObject("outdoor");double m=o!=null&&o.optBoolean("gps")?o.optDouble("meters",0):0;if(!Double.isFinite(m)||m<=0)m=0;
+            if(age<period){count++;total+=dur;if(m>0){distance+=m;gpsTime+=dur;gpsCount++;}int avg=item.optInt("avg",0),max=item.optInt("max",0);if(avg>0&&avg<=250){pulseSum+=avg;pulseCount++;}if(max>0&&max<=250)maxPulse=Math.max(maxPulse,max);if(latest==null||date>latest.optLong("date"))latest=item;}
+            else if(age<period*2){previousCount++;previous+=dur;previousDistance+=m;}
+        }
+        text(count+" занятий • "+formatTime(total),24,YELLOW,true);
+        text("GPS: "+String.format(Locale.ROOT,"%.2f км",distance/1000)+" • "+gpsCount+" записей",17,WHITE,true);
+        text(distance>0&&gpsTime>0?"Средний темп GPS-занятий: "+WorkoutLogic.pace(gpsTime/distance)+" мин/км":"Темп: нет GPS-данных",16,WHITE,false);
+        text(pulseCount>0?"Среднее из средних пульсов занятий: "+Math.round((double)pulseSum/pulseCount)+" уд/мин":"Пульс: нет записанных данных",15,MUTED,false);
+        if(maxPulse>0)text("Максимум датчика: "+maxPulse+" уд/мин",15,MUTED,false);
+        text("ПРЕДЫДУЩИЕ "+days+" ДНЕЙ",17,BLUE,true);
+        text(previousCount+" занятий • "+formatTime(previous)+" • "+String.format(Locale.ROOT,"%.2f км GPS",previousDistance/1000),15,WHITE,false);
+        if(latest!=null){JSONObject last=latest;button("Последняя тренировка • "+last.optString("sport"),BLUE,()->{if(last.optJSONObject("outdoor")!=null)showSavedRoute(last);else showAchievement(last);});}
+        text("Пропуски датчиков не считаются нулевым пульсом или каденсом. Темп относится только к занятиям с GPS-дистанцией.",13,MUTED,false);
+        compactRow(new String[]{"Совет тренера","Рекорды"},new Runnable[]{()->showOutdoorCoach(ski),this::showRecords});softenNewScreen();
     }
     private void showOutdoorCoach(){showOutdoorCoach(false);}
     private void showOutdoorCoach(boolean ski){
@@ -566,6 +616,7 @@ public class MainActivity extends Activity {
         String[] categories={"Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"};
         String[] photos={"pull","dip","push","squat","bridge","walk","run","skate"};
         for(int i=0;i<categories.length;i++){final String cat=categories[i];final int count=categoryCount(cat);sportTile(cat,count+" • в каталоге","motion/"+photos[i]+".jpg",i%2==0?BLUE:PURPLE,()->showExerciseCategory(cat,()->showExerciseIndex(parent),0));}
+        button("КАРТА МЫШЦ",YELLOW,this::showMuscleMap);
         button("Все упражнения",BLUE,()->showExerciseCategory("Все",()->showExerciseIndex(parent),0));
         button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
@@ -680,7 +731,7 @@ public class MainActivity extends Activity {
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
     private void showHistory(){
-        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);button("Графики по упражнениям",YELLOW,this::showExerciseProgress);button("Личные рекорды и спортивные звания",YELLOW,this::showRecords);button("Самочувствие и восстановление",BLUE,this::showRecovery);button("Календарь тренировок",PURPLE,()->showCalendar(0));
+        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);button("СПОРТИВНАЯ ЛАБОРАТОРИЯ",YELLOW,()->showSportLab(false,7));button("Графики по упражнениям",YELLOW,this::showExerciseProgress);button("Личные рекорды и спортивные звания",YELLOW,this::showRecords);button("Самочувствие и восстановление",BLUE,this::showRecovery);button("Календарь тренировок",PURPLE,()->showCalendar(0));
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
