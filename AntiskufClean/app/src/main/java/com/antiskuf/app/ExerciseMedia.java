@@ -96,19 +96,19 @@ final class ExerciseMedia {
  private int generation;private java.util.concurrent.Future<?> pending;
  private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;}
  Player(Context c,String id){super(c);this.id=id;canSmooth=exists("smooth/"+id+"/timing.txt");sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Анимация упражнения");}
- private boolean exists(String path){try(InputStream in=getContext().getAssets().open(path)){return true;}catch(Exception ignored){return false;}}
+ private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
  boolean hasSmooth(){return canSmooth;}
  boolean hasFrames(){return sourceFrames;}
  private Clip decode(boolean preferSmooth){
   Clip clip=new Clip();clip.smooth=preferSmooth;String folder=(preferSmooth?"smooth/":"frames/")+id+"/";
   // Bound memory use for dense source sequences while preserving the original files.
   int sample=1;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
-  try(InputStream in=getContext().getAssets().open(folder+"0.jpg")){BitmapFactory.decodeStream(in,null,bounds);while(Math.max(bounds.outWidth,bounds.outHeight)/sample>960||(long)bounds.outWidth*bounds.outHeight*96*2/(sample*(long)sample)>48L*1024*1024)sample*=2;}catch(Exception ignored){}
-  for(int i=0;i<96;i++){if(Thread.currentThread().isInterrupted())return null;try(InputStream in=getContext().getAssets().open(folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.RGB_565;opt.inSampleSize=sample;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;clip.frames.add(b);}catch(Exception ex){break;}}
+  try(InputStream in=LegacyMedia.open(getContext(),folder+"0.jpg")){BitmapFactory.decodeStream(in,null,bounds);while(Math.max(bounds.outWidth,bounds.outHeight)/sample>960||(long)bounds.outWidth*bounds.outHeight*96*2/(sample*(long)sample)>48L*1024*1024)sample*=2;}catch(Exception ignored){}
+  for(int i=0;i<96;i++){if(Thread.currentThread().isInterrupted())return null;try(InputStream in=LegacyMedia.open(getContext(),folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.RGB_565;opt.inSampleSize=sample;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;clip.frames.add(b);}catch(Exception ex){break;}}
   if(!clip.frames.isEmpty()){
-   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getContext().getAssets().open(preferSmooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth)return decode(false);clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
+   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),preferSmooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth)return decode(false);clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
   }else if(preferSmooth)return decode(false);
-  else{try(InputStream in=getContext().getAssets().open("motion/"+id+".gif")){clip.movie=Movie.decodeStream(in);}catch(Exception ignored){}}
+  else{try(InputStream in=LegacyMedia.open(getContext(),"motion/"+id+".gif")){clip.movie=Movie.decodeStream(in);}catch(Exception ignored){}}
   return clip;
  }
  private void load(boolean preferSmooth){
@@ -135,7 +135,7 @@ final class ExerciseMedia {
   super.onDraw(c);c.drawColor(0xff101024);
   if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0)){paint.setColor(0xffb4b1c8);paint.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);paint.setTextAlign(Paint.Align.CENTER);c.drawText(loading?"Подготовка кадров…":"Анимация недоступна",getWidth()/2f,getHeight()/2f,paint);return;}
   long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;advanceClock(now);
-  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;targetRect.set(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale);c.drawBitmap(b,null,targetRect,paint);if(playing&&visibleForPlayback())postInvalidateDelayed(Math.max(1,(long)Math.ceil((timing.delay((long)elapsed)-(elapsed-Math.floor(elapsed)))/speed)));return;}
+  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;targetRect.set(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale);c.drawBitmap(b,null,targetRect,paint);if(playing&&visibleForPlayback())postInvalidateOnAnimation(Math.max(1,(long)Math.ceil((timing.delay((long)elapsed)-(elapsed-Math.floor(elapsed)))/speed)));return;}
   movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&visibleForPlayback())postInvalidateOnAnimation();
  }
  }

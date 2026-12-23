@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
     private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8},{5,6},{5,6,3},{4,6,5},{6,5,4},{8,6,8,10},{8,6,10,8},{8,6,8},{5,5,6,6},{3,4,6,5},{8,8,8,8},{8,8,8,8},{8,8,8,10},{8,10,8},{8,8,10},{8,8,8},{8,8,8,6},{6,6,6},{8,6,8,10},{5,5,6,6},{6,8,6}};
     private static final int CUSTOM_PLAN=8;
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
-    private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
+    private boolean assetExists(String name){try(InputStream in=LegacyMedia.open(this,name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
     private boolean session = false, firstPulse = false, foreground = false;
     private boolean refreshRunOnResume=false;
@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
     };
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        mediaStatus=LegacyMedia.connect(this);
         if (state != null) {
             accumulated = state.getLong("accumulated",0);
             started = state.getLong("started",0);
@@ -194,7 +195,7 @@ public class MainActivity extends Activity {
     private String planKey(int i){return "plan_"+today()+"_"+i;}
     private int done(){int n=0;for(int i=0;i<5;i++)if(prefs.getBoolean(planKey(i),false))n++;return n;}
     private final android.util.LruCache<String,Bitmap> artworkCache=new android.util.LruCache<String,Bitmap>(12*1024*1024){@Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}};
-    private Bitmap assetBitmap(String path){Bitmap cached=artworkCache.get(path);if(cached!=null)return cached;try(InputStream in=getAssets().open(path)){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null)artworkCache.put(path,b);return b;}catch(Exception e){return null;}}
+    private Bitmap assetBitmap(String path){Bitmap cached=artworkCache.get(path);if(cached!=null)return cached;try(InputStream in=LegacyMedia.open(this,path)){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null)artworkCache.put(path,b);return b;}catch(Exception e){return null;}}
     private void navBar(int active){
         if(homeNav||shell==null)return;homeNav=true;LinearLayout row=new LinearLayout(this);row.setPadding(dp(3),dp(4),dp(3),dp(4));row.setBackground(shape(0xff14182a,PURPLE));
         String[] names={"⌂\nГлавная","▥\nСпорт","▤\nПитание","♜\nМотивация","◉\nПрогресс"};
@@ -356,6 +357,16 @@ public class MainActivity extends Activity {
     private int[] recentMinimums(String exercise){
         JSONArray a=history();int[] v={0,0};int found=0;for(int i=0;i<a.length()&&found<2;i++){JSONObject j=a.optJSONObject(i);if(j==null||!guideNames[3].equals(j.optString("sport"))||j.optInt("rounds")<j.optInt("planned_rounds",1))continue;JSONArray log=j.optJSONArray("exercise_log");if(log==null)continue;int min=Integer.MAX_VALUE;for(int n=0;n<log.length();n++){JSONObject set=log.optJSONObject(n);if(set!=null&&exercise.equals(set.optString("exercise"))&&set.optInt("count")>=0)min=Math.min(min,set.optInt("count"));}if(min!=Integer.MAX_VALUE)v[found++]=min;}return v;
     }
+    private String mediaStatus;
+    private static final int ASK_BY_VOICE=3101;
+    private void askByVoice(){
+        Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+        try {startActivityForResult(intent,ASK_BY_VOICE);}
+        catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"Распознавание речи недоступно. Введи вопрос вручную.",Toast.LENGTH_LONG).show();}
+    }
     private void showAssistant(){showAssistantQuestion("");}
     private void showAssistantQuestion(String question){
         page=3;begin();heading("ПОМОЩНИК АНТИСКУФА","Советы по тренировкам • работает без интернета");
@@ -363,6 +374,8 @@ public class MainActivity extends Activity {
         dailyCoachCard();
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
+        button("Задать вопрос голосом",BLUE,this::askByVoice);
+        text("Речь распознаёт системный сервис Android. Он может использовать интернет.",13,MUTED,false);
         if(!question.trim().isEmpty())addAssistantAnswer(question);
         compactRow(new String[]{"Спорт-аналитика","Анализ фото"},new Runnable[]{()->showSportLab(false,7),this::showBodyCoach});
         button("ЖИВОЙ ТРЕНЕР • камера",YELLOW,()->{if(session||guidedPlan>=0){new AlertDialog.Builder(this).setMessage("Сначала заверши активную тренировку. Камера пока работает в отдельном режиме.").setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}startActivity(new Intent(this,LiveCoachActivity.class));});
@@ -514,16 +527,23 @@ public class MainActivity extends Activity {
     private void addAssistantAnswer(String question){
         int intent=AssistantLogic.intent(question);ExerciseMedia.Item item=assistantExercise(question);
         inPanel(PURPLE,()->{text("ТВОЙ ВОПРОС",13,BLUE,true);text(question,16,WHITE,false);text("СОВЕТ ПОМОЩНИКА",17,YELLOW,true);
-            if(intent==AssistantLogic.URGENT){text("Прекрати нагрузку. При сильной боли в груди, обмороке, выраженной одышке или внезапных неврологических симптомах нужна экстренная помощь. Помощник не может оценить причину или безопасность тренировки.",17,0xffff8290,true);button("Самочувствие",BLUE,this::showRecovery);return;}
-            if(intent==AssistantLogic.PAIN){text("Не выполняй движение через боль или недомогание. При сохраняющейся или необычной боли обратись к врачу; по переписке нельзя определить причину или подобрать лечение.",17,WHITE,false);button("Самочувствие",BLUE,this::showRecovery);return;}
-            if(intent==AssistantLogic.MEDICAL){text("Этот помощник не интерпретирует анализы, лекарства, давление или диагнозы и не назначает лечение. Обсуди такие вопросы с врачом.",17,WHITE,false);return;}
-            if(item!=null&&(intent==AssistantLogic.TECHNIQUE||intent==AssistantLogic.UNKNOWN)){text(item.name,22,WHITE,true);text("Техника: "+item.good,17,WHITE,false);text("Ошибки: "+item.bad,16,0xffff8290,false);text("Основные мышцы: "+item.main,15,BLUE,true);button("Открыть упражнение",YELLOW,()->showExercise(item));return;}
-            if(intent==AssistantLogic.PLAN){int state=recoveryState();if(session){text("У тебя уже есть активная тренировка. Сначала заверши её или вернись к текущему занятию.",17,WHITE,false);button("Продолжить тренировку",YELLOW,this::showTimer);return;}if(state==2){text("Сегодня силовую тренировку лучше отложить. Сначала оцени симптомы и самочувствие.",17,0xffff8290,true);button("Самочувствие",BLUE,this::showRecovery);return;}text(state<0?"Начни с отметки самочувствия.":state==1?"Выбери облегчённую нагрузку.":"Подберём посильный комплекс по месту, времени и известным результатам.",17,WHITE,false);button("Подобрать занятие",YELLOW,this::showCoach);button("Календарь",BLUE,()->showCalendar(0));return;}
-            if(intent==AssistantLogic.REST){text("Ориентир между посильными силовыми подходами — 60–120 секунд, при необходимости дольше. Не спеши начинать следующий подход, если дыхание не восстановилось.",17,WHITE,false);if(guidedPlan>=0&&guidedRest)text("Текущий отдых: "+formatTime(Math.max(0,restUntil-SystemClock.elapsedRealtime()))+".",18,YELLOW,true);if(session)button("К текущей тренировке",BLUE,this::showTimer);else button("Таймер отдыха",BLUE,this::showRestPage);return;}
-            if(intent==AssistantLogic.PROGRESS){JSONArray h=history();long now=System.currentTimeMillis(),total=0;int count=0;JSONObject latest=null;for(int i=0;i<h.length();i++){JSONObject j=h.optJSONObject(i);if(j==null)continue;if(latest==null)latest=j;long age=now-j.optLong("date",0);if(age>=0&&age<7L*86400000){count++;total+=Math.max(0,j.optLong("duration",0));}}text("За последние 7 дней: "+count+" сохранённых занятий • "+formatTime(total),18,YELLOW,true);if(latest!=null){text("Последняя тренировка: "+latest.optString("sport")+" • "+formatTime(latest.optLong("duration")),17,WHITE,false);if(latest.optInt("effort")==3)text("Последняя нагрузка отмечена как тяжёлая. Не увеличивай её автоматически.",15,MUTED,false);}else text("Пока нет сохранённых результатов.",16,WHITE,false);button("Рекорды и звания",YELLOW,this::showRecords);button("Дневник",BLUE,this::showHistory);return;}
-            if(intent==AssistantLogic.NUTRITION){text("В дневнике можно записать продукты, порции, воду и вес. Расчёт КБЖУ ориентировочный, а меню не является лечебной диетой.",17,WHITE,false);button("Питание и меню",YELLOW,this::showNutrition);return;}
-            if(intent==AssistantLogic.TECHNIQUE){text("Укажи название конкретного упражнения — например, подтягивания, брусья, отжимания или ягодичный мост. Можно открыть каталог и выбрать нужное движение.",17,WHITE,false);button("Каталог техники",YELLOW,this::showExercises);return;}
-            text("Я пока не умею надёжно отвечать на этот вопрос. Выбери одну из тем: техника конкретного упражнения, план тренировки, отдых, прогресс или питание.",17,WHITE,false);
+            if(intent==AssistantLogic.URGENT){answerText("Прекрати нагрузку. При сильной боли в груди, обмороке, выраженной одышке или внезапных неврологических симптомах нужна экстренная помощь. Помощник не может оценить причину или безопасность тренировки.",17,0xffff8290,true);button("Самочувствие",BLUE,this::showRecovery);return;}
+            if(intent==AssistantLogic.PAIN){answerText("Не выполняй движение через боль или недомогание. При сохраняющейся или необычной боли обратись к врачу; по переписке нельзя определить причину или подобрать лечение.",17,WHITE,false);button("Самочувствие",BLUE,this::showRecovery);return;}
+            if(intent==AssistantLogic.MEDICAL){answerText("Этот помощник не интерпретирует анализы, лекарства, давление или диагнозы и не назначает лечение. Обсуди такие вопросы с врачом.",17,WHITE,false);return;}
+            if(item!=null&&(intent==AssistantLogic.TECHNIQUE||intent==AssistantLogic.UNKNOWN)){answerText(item.name,22,WHITE,true);answerText("Техника: "+item.good,17,WHITE,false);answerText("Ошибки: "+item.bad,16,0xffff8290,false);answerText("Основные мышцы: "+item.main,15,BLUE,true);button("Открыть упражнение",YELLOW,()->showExercise(item));return;}
+            if(intent==AssistantLogic.PLAN){int state=recoveryState();if(session){answerText("У тебя уже есть активная тренировка. Сначала заверши её или вернись к текущему занятию.",17,WHITE,false);button("Продолжить тренировку",YELLOW,this::showTimer);return;}if(state==2){answerText("Сегодня силовую тренировку лучше отложить. Сначала оцени симптомы и самочувствие.",17,0xffff8290,true);button("Самочувствие",BLUE,this::showRecovery);return;}answerText(state<0?"Начни с отметки самочувствия.":state==1?"Выбери облегчённую нагрузку.":"Подберём посильный комплекс по месту, времени и известным результатам.",17,WHITE,false);button("Подобрать занятие",YELLOW,this::showCoach);button("Календарь",BLUE,()->showCalendar(0));return;}
+            if(intent==AssistantLogic.REST){answerText("Ориентир между посильными силовыми подходами — 60–120 секунд, при необходимости дольше. Не спеши начинать следующий подход, если дыхание не восстановилось.",17,WHITE,false);if(guidedPlan>=0&&guidedRest)answerText("Текущий отдых: "+formatTime(Math.max(0,restUntil-SystemClock.elapsedRealtime()))+".",18,YELLOW,true);if(session)button("К текущей тренировке",BLUE,this::showTimer);else button("Таймер отдыха",BLUE,this::showRestPage);return;}
+            if(intent==AssistantLogic.PROGRESS){JSONArray h=history();long now=System.currentTimeMillis(),total=0;int count=0;JSONObject latest=null;for(int i=0;i<h.length();i++){JSONObject j=h.optJSONObject(i);if(j==null)continue;if(latest==null)latest=j;long age=now-j.optLong("date",0);if(age>=0&&age<7L*86400000){count++;total+=Math.max(0,j.optLong("duration",0));}}answerText("За последние 7 дней: "+count+" сохранённых занятий • "+formatTime(total),18,YELLOW,true);if(latest!=null){answerText("Последняя тренировка: "+latest.optString("sport")+" • "+formatTime(latest.optLong("duration")),17,WHITE,false);if(latest.optInt("effort")==3)answerText("Последняя нагрузка отмечена как тяжёлая. Не увеличивай её автоматически.",15,MUTED,false);}else answerText("Пока нет сохранённых результатов.",16,WHITE,false);button("Рекорды и звания",YELLOW,this::showRecords);button("Дневник",BLUE,this::showHistory);return;}
+            if(intent==AssistantLogic.NUTRITION){answerText("В дневнике можно записать продукты, порции, воду и вес. Расчёт КБЖУ ориентировочный, а меню не является лечебной диетой.",17,WHITE,false);button("Питание и меню",YELLOW,this::showNutrition);return;}
+            if(intent==AssistantLogic.TECHNIQUE){answerText("Укажи название конкретного упражнения — например, подтягивания, брусья, отжимания или ягодичный мост. Можно открыть каталог и выбрать нужное движение.",17,WHITE,false);button("Каталог техники",YELLOW,this::showExercises);return;}
+            answerText("Я пока не умею надёжно отвечать на этот вопрос. Выбери одну из тем: техника конкретного упражнения, план тренировки, отдых, прогресс или питание.",17,WHITE,false);
+        });
+    }
+    private void answerText(String message,int size,int color,boolean bold){
+        text(message,size,color,bold);
+        if(message.length()>25)button("Озвучить",BLUE,()->{
+            if(voiceReady)voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"answer");
+            else Toast.makeText(this,"Русский голос недоступен",Toast.LENGTH_SHORT).show();
         });
     }
     private void showTrainingTip(){
@@ -691,7 +711,7 @@ public class MainActivity extends Activity {
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
         if(!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
-            if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
+            if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=LegacyMedia.open(this,"motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
             text(assetExists("motion/"+item.id+".jpg")?"Пока доступна иллюстрация и текстовый разбор техники.":"Пока доступен текстовый разбор техники.",14,MUTED,false);return;
         }
         ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
@@ -1200,6 +1220,7 @@ public class MainActivity extends Activity {
     private void changeWater(int amount){String k="water_"+today();prefs.edit().putInt(k,Math.min(30000,prefs.getInt(k,0)+amount)).apply();showWaterWeight();}
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
+        text(mediaStatus,14,MUTED,false);
         button("Резервное копирование",YELLOW,this::showBackup);
         button("Звук кнопок: "+(prefs.getBoolean("sound",true)?"ВКЛ":"ВЫКЛ"),BLUE,() -> {prefs.edit().putBoolean("sound",!prefs.getBoolean("sound",true)).apply(); showSettings();});
         button("Вибрация кнопок: "+(prefs.getBoolean("vibration",true)?"ВКЛ":"ВЫКЛ"),PURPLE,() -> {prefs.edit().putBoolean("vibration",!prefs.getBoolean("vibration",true)).apply(); showSettings();});
@@ -1227,6 +1248,12 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==ASK_BY_VOICE){
+            if(result!=RESULT_OK || data==null)return;
+            java.util.List<String> results=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if(results!=null&&!results.isEmpty()&&results.get(0)!=null)showAssistantQuestion(results.get(0).trim());
+            return;
+        }
         if(request==EXPORT_CARD){Bitmap card=pendingCard;boolean share=pendingCardShare;pendingCard=null;pendingCardShare=false;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&card!=null){try{writeCard(data.getData(),card);Toast.makeText(this,"Карточка сохранена",Toast.LENGTH_SHORT).show();if(share)shareCard(data.getData());}catch(Exception e){Toast.makeText(this,"Не удалось сохранить карточку",Toast.LENGTH_LONG).show();}}return;}
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         if(request==PICK_BODY_PHOTO){analyzeBodyPhoto(data.getData());return;}
@@ -1280,7 +1307,7 @@ public class MainActivity extends Activity {
             avatar=null;prefs.edit().remove("home").apply();Toast.makeText(this,"Персональный дизайн установлен",Toast.LENGTH_SHORT).show();showSplash();
         }catch(Exception e){Toast.makeText(this,"Не удалось импортировать. Выбери ANTISKUF-personal.zip",Toast.LENGTH_LONG).show();showSettings();}
     }
-    private Bitmap localBitmap(String name){try(InputStream in=getAssets().open("personal/"+name)){return BitmapFactory.decodeStream(in);}catch(Exception e){return BitmapFactory.decodeFile(new File(getFilesDir(),"personal/"+name).getPath());}}
+    private Bitmap localBitmap(String name){try(InputStream in=LegacyMedia.open(this,"personal/"+name)){return BitmapFactory.decodeStream(in);}catch(Exception e){return BitmapFactory.decodeFile(new File(getFilesDir(),"personal/"+name).getPath());}}
     private void showLocalPhoto(String name){
         Bitmap b=localBitmap(name);if(b==null)return;ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageBitmap(b);image.setContentDescription("Персональная обложка");content.addView(image,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -1605,7 +1632,7 @@ public class MainActivity extends Activity {
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render.run();}public void afterTextChanged(android.text.Editable e){}});render.run();button("К дневнику питания",YELLOW,this::showNutrition);
     }
     private void recipeArt(String id,int height,boolean animated){
-        if(assetExists("food/"+id+".jpg")){ImageView img=new ImageView(this);try(InputStream in=getAssets().open("food/"+id+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}img.setScaleType(ImageView.ScaleType.CENTER_CROP);content.addView(img,new LinearLayout.LayoutParams(-1,dp(height)));if(animated){img.setScaleX(.95f);img.setScaleY(.95f);img.animate().scaleX(1f).scaleY(1f).setDuration(450).start();}}else content.addView(new FoodArt(this,id),new LinearLayout.LayoutParams(-1,dp(height)));
+        if(assetExists("food/"+id+".jpg")){ImageView img=new ImageView(this);try(InputStream in=LegacyMedia.open(this,"food/"+id+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}img.setScaleType(ImageView.ScaleType.CENTER_CROP);content.addView(img,new LinearLayout.LayoutParams(-1,dp(height)));if(animated){img.setScaleX(.95f);img.setScaleY(.95f);img.animate().scaleX(1f).scaleY(1f).setDuration(450).start();}}else content.addView(new FoodArt(this,id),new LinearLayout.LayoutParams(-1,dp(height)));
     }
     private void showRecipes(String filter){
         page=3;begin();heading("РЕЦЕПТЫ","Простые блюда • КБЖУ рассчитаны по ингредиентам");

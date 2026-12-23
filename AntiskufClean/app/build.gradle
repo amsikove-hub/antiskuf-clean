@@ -18,8 +18,8 @@ android {
         manifestPlaceholders = [appLabel: 'АНТИСКУФ']
         minSdk 26
         targetSdk 34
-        versionCode 32
-        versionName '0.30.0'
+        versionCode 36
+        versionName '0.31'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -41,8 +41,8 @@ android {
     buildTypes {
         debug {
             if (providers.gradleProperty('migrationBuild').orNull == 'true') {
-                applicationIdSuffix '.migration'
-                manifestPlaceholders = [appLabel: 'АНТИСКУФ 0.30']
+                applicationIdSuffix '.v031'
+                manifestPlaceholders = [appLabel: 'АНТИСКУФ 0.31']
             }
         }
         release {
