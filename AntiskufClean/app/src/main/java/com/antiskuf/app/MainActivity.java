@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
         if(code==OutdoorTracker.REQUEST){outdoorPermissionAsked=true;syncOutdoor();if(runPlan>=0&&page==8)showRunActive();else if(runDashboard)showRunDashboard();}
     }
     @Override protected void onStart() { super.onStart(); foreground=true;if(backgroundRun()&&RunService.endedAt>0){accumulated+=Math.max(0,RunService.endedAt-started);started=0;RunService.endedAt=0;Toast.makeText(this,"Фоновая запись остановлена. Продолжи тренировку вручную.",Toast.LENGTH_LONG).show();} handler.removeCallbacks(tick);if(refreshRunOnResume){refreshRunOnResume=false;if(runPlan>=0&&page==8)showRunActive();}if(runDashboard&&runPlan<0)showRunDashboard();handler.post(tick); }
-    @Override protected void onStop() { foreground=false; handler.removeCallbacks(tick); boolean keep=backgroundRun()&&RunService.armed();if(outdoor!=null){outdoor.setPreview(false);if(!keep)outdoor.stop();}getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    @Override protected void onStop() { if(altitude!=null)altitude.dismiss(); foreground=false; handler.removeCallbacks(tick); boolean keep=backgroundRun()&&RunService.armed();if(outdoor!=null){outdoor.setPreview(false);if(!keep)outdoor.stop();}getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(!keep&&isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0){runPaused=Math.max(1,runPhaseEnd-now);refreshRunOnResume=true;}}
         super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -356,6 +356,24 @@ public class MainActivity extends Activity {
     }
     private int[] recentMinimums(String exercise){
         JSONArray a=history();int[] v={0,0};int found=0;for(int i=0;i<a.length()&&found<2;i++){JSONObject j=a.optJSONObject(i);if(j==null||!guideNames[3].equals(j.optString("sport"))||j.optInt("rounds")<j.optInt("planned_rounds",1))continue;JSONArray log=j.optJSONArray("exercise_log");if(log==null)continue;int min=Integer.MAX_VALUE;for(int n=0;n<log.length();n++){JSONObject set=log.optJSONObject(n);if(set!=null&&exercise.equals(set.optString("exercise"))&&set.optInt("count")>=0)min=Math.min(min,set.optInt("count"));}if(min!=Integer.MAX_VALUE)v[found++]=min;}return v;
+    }
+    private AlertDialog altitude;
+    private void showAltitude(android.hardware.SensorManager manager,android.hardware.Sensor sensor){
+        altitude=new AlertDialog.Builder(this).setTitle("Перепад от старта").setMessage("Ожидание показаний…").setPositiveButton("Закрыть",null).create();
+        android.hardware.SensorEventListener listener=new android.hardware.SensorEventListener(){
+            float base,filtered;
+            public void onAccuracyChanged(android.hardware.Sensor s,int accuracy){}
+            public void onSensorChanged(android.hardware.SensorEvent event){
+                float p=event.values[0];
+                if(!(p>0) || altitude==null)return;
+                if(base==0)base=filtered=p;
+                filtered+=.15f*(p-filtered);
+                altitude.setMessage(String.format(Locale.getDefault(),"%+.1f м • %.1f гПа\nПогода и ветер влияют на точность.",android.hardware.SensorManager.getAltitude(base,filtered),filtered));
+            }
+        };
+        altitude.setOnDismissListener(d->{manager.unregisterListener(listener);if(altitude==d)altitude=null;});
+        altitude.show();
+        if(!manager.registerListener(listener,sensor,android.hardware.SensorManager.SENSOR_DELAY_NORMAL))altitude.setMessage("Датчик недоступен");
     }
     private String mediaStatus;
     private static final int ASK_BY_VOICE=3101;
@@ -710,12 +728,24 @@ public class MainActivity extends Activity {
     }
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
-        if(!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
+        if(!assetExists("smooth/"+item.id+"/0.jpg")&&!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
             if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=LegacyMedia.open(this,"motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
             text(assetExists("motion/"+item.id+".jpg")?"Пока доступна иллюстрация и текстовый разбор техники.":"Пока доступен текстовый разбор техники.",14,MUTED,false);return;
         }
         ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
         compactRow(new String[]{"Пауза / пуск","Скорость ½ / 1×"},new Runnable[]{player::toggle,player::speed});
+        if(height>=180){
+            android.widget.SeekBar bar=new android.widget.SeekBar(this);
+            bar.setContentDescription("Фаза движения в процентах");
+            bar.setMax(100);
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){if(user)player.seek(v);}
+                public void onStartTrackingTouch(android.widget.SeekBar b){}
+                public void onStopTrackingTouch(android.widget.SeekBar b){}
+            });
+            text("Выбери фазу движения • ползунок ставит показ на паузу",13,MUTED,false);
+            content.addView(bar,content.indexOfChild(player)+1,new LinearLayout.LayoutParams(-1,dp(48)));
+        }
         if(player.hasFrames())compactRow(new String[]{"‹ Кадр","Кадр ›"},new Runnable[]{()->player.step(-1),()->player.step(1)});
         if(player.hasSmooth()){button("Плавные / исходные кадры",BLUE,player::mode);text("Плавный режим использует промежуточные расчётные кадры. Для изучения точной позы переключись на исходные фазы.",13,MUTED,false);}
         else text("Учебные фазы движения. Можно остановить анимацию и рассмотреть кадр.",13,MUTED,false);
@@ -1654,6 +1684,14 @@ public class MainActivity extends Activity {
         page=2; begin();catalogToolbar(session?this::showTimer:this::showHome);text("♛ АНТИСКУФ",22,BLUE,true); text("Часы и пульсометр",28,WHITE,true);
         heart=text(monitor.pulseText(),42,YELLOW,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),16,MUTED,false);
+        android.hardware.SensorManager sensors=getSystemService(android.hardware.SensorManager.class);
+        if(sensors!=null){
+            boolean steps=sensors.getDefaultSensor(18)!=null||sensors.getDefaultSensor(19)!=null;
+            text("Шагомер • "+(steps?"обнаружен":"отсутствует"),16,WHITE,false);
+            android.hardware.Sensor pressure=sensors.getDefaultSensor(android.hardware.Sensor.TYPE_PRESSURE);
+            if(pressure!=null)button("Барометр • перепад высоты",BLUE,()->showAltitude(sensors,pressure));
+            else text("Барометр • отсутствует",15,MUTED,false);
+        }
         button("Найти пульсометр по Bluetooth",BLUE,monitor::scan);
         button("Отключить датчик",PURPLE,monitor::disconnect);
         text("Устройства со стандартной передачей пульса (Heart Rate)",17,WHITE,true);
