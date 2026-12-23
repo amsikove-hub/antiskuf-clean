@@ -765,7 +765,7 @@ public class MainActivity extends Activity {
         button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
     }
-    private boolean hasExerciseMotion(ExerciseMedia.Item item){return assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg");}
+    private boolean hasExerciseMotion(ExerciseMedia.Item item){return assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg");}
     private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
     private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
     private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
@@ -789,7 +789,7 @@ public class MainActivity extends Activity {
     }
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
-        if(!assetExists("smooth/"+item.id+"/0.jpg")&&!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
+        if(!assetExists("verified_motion/"+item.id+"/0.jpg")&&!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg")){
             if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=LegacyMedia.open(this,"motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
             text(assetExists("motion/"+item.id+".jpg")?"Пока доступна иллюстрация и текстовый разбор техники.":"Пока доступен текстовый разбор техники.",14,MUTED,false);return;
         }
@@ -808,7 +808,7 @@ public class MainActivity extends Activity {
             content.addView(bar,content.indexOfChild(player)+1,new LinearLayout.LayoutParams(-1,dp(48)));
         }
         if(player.hasFrames())compactRow(new String[]{"‹ Кадр","Кадр ›"},new Runnable[]{()->player.step(-1),()->player.step(1)});
-        if(player.hasSmooth()){button("Плавные / исходные кадры",BLUE,player::mode);text("Плавный режим использует промежуточные расчётные кадры. Для изучения точной позы переключись на исходные фазы.",13,MUTED,false);}
+        if(player.hasSmooth()){button("Плавные / исходные кадры",BLUE,player::mode);text("Плавный режим использует отдельно подготовленные кадры. Для изучения точной позы можно переключиться на исходные фазы.",13,MUTED,false);}
         else text("Учебные фазы движения. Можно остановить анимацию и рассмотреть кадр.",13,MUTED,false);
     }
     private void showExercise(ExerciseMedia.Item item){if(item==null){showExercises();return;}showExercise(item,()->showExerciseCategory(item.category));}
@@ -1316,7 +1316,7 @@ public class MainActivity extends Activity {
             new Thread(()->{
                 java.util.Set<String> ids=new java.util.HashSet<>();
                 for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){
-                    if(assetExists("frames/"+item.id+"/0.jpg")||assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif"))ids.add(item.id);
+                    if(assetExists("frames/"+item.id+"/0.jpg")||assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif"))ids.add(item.id);
                 }
                 runOnUiThread(()->{
                     if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Медиатека").setMessage("Найдено упражнений с кадрами или GIF: "+ids.size()+". Проверено наличие файлов, без оценки качества движений.").setPositiveButton("Закрыть",null).show();
