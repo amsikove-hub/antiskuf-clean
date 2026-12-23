@@ -5,4 +5,7 @@ final class CoachData {
  static int target(int max,int[] recent,boolean easy){int cap=Math.max(1,Math.min(max-2,(int)Math.floor(max*.60)));int a=recent[0],b=recent[1];if(a<=0)return Math.max(1,Math.min(cap,(int)Math.floor(max*.45)));return Math.max(1,Math.min(cap,a+(easy&&b>0&&a>=b?1:0)));}
  static boolean lightWeek(int week){return (week+1)%4==0;}
  static int rank(int days){return days>=60?4:days>=30?3:days>=15?2:days>=5?1:0;}
+ static int plan(int equipment,int pull,int dip,int push){if(equipment==0)return 6;if(equipment==1)return pull>=5&&push>=5?7:6;if(equipment==2)return pull>=5&&dip>=5&&push>=5?3:4;return 6;}
+ static int rounds(int time,int recovery,int plan){return recovery!=0||time<=0?1:time>=2&&(plan==3||plan==7)?2:2;}
+ static int rest(int goal,int recovery){return recovery!=0?120:goal==1?120:90;}
 }

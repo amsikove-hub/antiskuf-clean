@@ -97,9 +97,9 @@ public class MainActivity extends Activity {
     private boolean guidedRunning=false, guidedRest=false;
     private TextView guideClock, guideTitle;
     private Button guideAction;
-    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"}};
-    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень"};
-    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12}};
+    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"},{"Отжимания от стены","Приседания","Ягодичный мост","Выпады назад","Подъёмы на носки"},{"Подтягивания","Отжимания","Приседания","Подъёмы на носки"}};
+    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом"};
+    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,3,8},{3,6,8,8}};
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
@@ -319,12 +319,15 @@ public class MainActivity extends Activity {
         page=3;begin();heading("ПЕРСОНАЛЬНЫЙ ТРЕНЕР","План по твоим возможностям • 40+");
         int ready=recoveryState();text(ready<0?"Перед занятием отметь самочувствие.":CoachData.recoveryLabel(ready),19,ready==2?0xffff8290:YELLOW,true);
         button("Отметить самочувствие",BLUE,this::showRecovery);
+        text("Где будешь тренироваться?",17,WHITE,true);android.widget.Spinner equipment=trainerChoice(new String[]{"Дома • без снарядов","Турник • без брусьев","Площадка • турник и брусья"},prefs.getInt("coach_equipment",2));
+        text("Сколько времени есть?",17,WHITE,true);android.widget.Spinner time=trainerChoice(new String[]{"10–15 минут","20–25 минут","30–40 минут"},prefs.getInt("coach_time",1));
+        text("Цель занятия",17,WHITE,true);android.widget.Spinner goal=trainerChoice(new String[]{"Общая форма","Сила","Выносливость"},prefs.getInt("coach_goal",0));
         text("Введи уже известные результаты. Не нужно специально выполнять максимальное число повторений. 0 или пустое поле — результат неизвестен.",15,MUTED,false);
         EditText age=coachField("Возраст, лет","coach_age","40"),pull=coachField("Подтягивания • максимум","coach_pull","Например, 15"),dip=coachField("Брусья • максимум","coach_dip","Например, 20"),push=coachField("Отжимания • максимум","coach_push","Например, 25");
         android.widget.CheckBox easy=new android.widget.CheckBox(this);easy.setTextColor(WHITE);easy.setText("Две последние аналогичные тренировки были лёгкими, оставалось не менее 3 повторений в запасе");content.addView(easy);
         button("СОХРАНИТЬ И ПОДОБРАТЬ НАГРУЗКУ",YELLOW,()->{try{
             int a=optionalInt(age,18,99),p=optionalInt(pull,0,100),d=optionalInt(dip,0,150),u=optionalInt(push,0,200);
-            prefs.edit().putInt("coach_age",a).putInt("coach_pull",p).putInt("coach_dip",d).putInt("coach_push",u).apply();showCoachResult(easy.isChecked());
+            prefs.edit().putInt("coach_age",a).putInt("coach_pull",p).putInt("coach_dip",d).putInt("coach_push",u).putInt("coach_equipment",equipment.getSelectedItemPosition()).putInt("coach_time",time.getSelectedItemPosition()).putInt("coach_goal",goal.getSelectedItemPosition()).apply();showCoachResult(easy.isChecked());
         }catch(Exception e){Toast.makeText(this,"Проверь возраст и количество повторений",Toast.LENGTH_LONG).show();}});
         text("Тренер использует правила подбора нагрузки и записанные результаты. Он не ставит диагнозы и не заменяет тренера или врача.",14,MUTED,false);
         button("Календарь на 12 недель",PURPLE,()->showCalendar(0));button("Личные рекорды",BLUE,this::showRecords);button("На главную",MUTED,this::showHome);
@@ -332,14 +335,16 @@ public class MainActivity extends Activity {
     private void showCoachResult(boolean easy){
         page=3;begin();heading("ТВОЯ ТРЕНИРОВКА","Рекомендация • можно изменить перед стартом");
         int state=recoveryState();if(state==2){text("Отложи тренировку и оцени симптомы. Сегодня приложение не предлагает силовую нагрузку.",20,0xffff8290,true);button("К самочувствию",YELLOW,this::showRecovery);button("Назад",BLUE,this::showCoach);return;}
-        int p=prefs.getInt("coach_pull",0),d=prefs.getInt("coach_dip",0),u=prefs.getInt("coach_push",0);boolean known=p>=5&&d>=5&&u>=5;int id=known?3:4;
-        int[] targets=known?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:new int[]{3,4,6,6};
+        int p=prefs.getInt("coach_pull",0),d=prefs.getInt("coach_dip",0),u=prefs.getInt("coach_push",0),equipment=prefs.getInt("coach_equipment",2),time=prefs.getInt("coach_time",1),goal=prefs.getInt("coach_goal",0);
+        int id=CoachData.plan(equipment,p,d,u);
+        int[] targets=id==3?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:id==7?new int[]{CoachData.target(p,new int[]{0,0},false),CoachData.target(u,new int[]{0,0},false),6,8}:id==6?new int[]{5,6,6,3,8}:new int[]{3,4,6,6};
         if(state==1)for(int i=0;i<targets.length;i++)targets[i]=Math.max(1,targets[i]/2);
-        int rounds=state==0&&known?2:1;
-        text(known?"Силовой круг • турник и брусья":"Облегчённый круг • варианты с опорой",23,YELLOW,true);text("Кругов: "+rounds+" • отдых 90 с • между кругами 180 с",16,BLUE,true);
-        for(int i=0;i<targets.length;i++)text((i+1)+". "+guidePlans[id][i]+" — "+targets[i]+" повт.",17,WHITE,false);
-        text("Оставляй 2–3 повторения в запасе. Если движение слишком сложное, выбери облегчённую версию или пропусти упражнение. Повышение нагрузки — только после твоего подтверждения.",15,MUTED,false);
-        button("ОТКРЫТЬ ГОТОВЫЙ КОМПЛЕКС",YELLOW,()->prepareCircuit(id,targets,rounds,90));
+        int rounds=CoachData.rounds(time,state,id),rest=CoachData.rest(goal,state);
+        text(guideNames[id],23,YELLOW,true);text("Кругов: "+rounds+" • отдых "+rest+" с • между кругами 180 с",16,BLUE,true);
+        text("Продолжительность приблизительная: время зависит от темпа упражнений и отдыха. Если времени мало, сократи число кругов, а не разминку или отдых.",14,MUTED,false);
+        for(int i=0;i<targets.length;i++){final String name=guidePlans[id][i];final ExerciseMedia.Item item=ExerciseMedia.find(name);final int count=targets[i];inPanel(BLUE,()->{text(name+" — "+count+" повт.",17,WHITE,true);if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(130)));}if(item!=null)button("Техника упражнения",BLUE,()->showExercise(item));});}
+        text("Оставляй 2–3 повторения в запасе. При дискомфорте замени или пропусти упражнение. Повышение нагрузки — только после твоего подтверждения.",15,MUTED,false);
+        button("ОТКРЫТЬ ГОТОВЫЙ КОМПЛЕКС",YELLOW,()->prepareCircuit(id,targets,rounds,rest));
         button("Изменить данные",BLUE,this::showCoach);button("На главную",MUTED,this::showHome);
     }
     private java.time.LocalDate planStart(){
@@ -386,12 +391,13 @@ public class MainActivity extends Activity {
     private void showExercises(){showExerciseCategory("Все");}
     private void showExerciseCategory(String category){
         page=3;begin();heading("КАТАЛОГ УПРАЖНЕНИЙ","Турник • брусья • ноги • корпус • кардио");
+        button("Только упражнения с анимацией",category.equals("Анимации")?YELLOW:BLUE,()->showExerciseCategory("Анимации"));
         for(String cat:new String[]{"Все","Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"})button(cat,cat.equals(category)?YELLOW:BLUE,()->showExerciseCategory(cat));
         if(category.equals("Турник")||category.equals("Брусья")||category.equals("Отжимания"))button("КРУГОВАЯ ТРЕНИРОВКА",YELLOW,()->prepareGuide(3));
-        for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(!category.equals("Все")&&!category.equals(item.category))continue;inPanel(BLUE,()->{
+        for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(category.equals("Анимации")){if(!assetExists("motion/"+item.id+".gif")&&!assetExists("frames/"+item.id+"/0.jpg"))continue;}else if(!category.equals("Все")&&!category.equals(item.category))continue;inPanel(BLUE,()->{
             text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
             if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
-            button("Техника и мышцы",PURPLE,()->showExercise(item));
+            button(assetExists("motion/"+item.id+".gif")?"▶ Анимация, техника и мышцы":"Техника и мышцы",PURPLE,()->showExercise(item));
         });}
         button("На главную",YELLOW,this::showHome);
     }
@@ -412,7 +418,7 @@ public class MainActivity extends Activity {
         page=3;begin();heading(item.name,"Техника движения");addMotion(item,310);muscleText(item);
         inPanel(BLUE,()->{text("✓ ПРАВИЛЬНО",20,0xff36e386,true);text(item.good,17,WHITE,false);});
         inPanel(0xffff515b,()->{text("✕ НЕПРАВИЛЬНО",20,0xffff8290,true);text(item.bad,17,WHITE,false);});
-        addRestControls();button("Готовые программы",YELLOW,this::showGuidePlans);button("К каталогу",BLUE,()->showExerciseCategory(item.category));if(session)button("К текущей тренировке",YELLOW,this::showTimer);button("На главную",MUTED,this::showHome);
+        addRestControls();button("Готовые программы",YELLOW,this::showGuidePlans);button("К каталогу",BLUE,()->showExerciseCategory(item.category));button("Все анимации",PURPLE,()->showExerciseCategory("Анимации"));if(session)button("К текущей тренировке",YELLOW,this::showTimer);button("На главную",MUTED,this::showHome);
     }
     private class MuscleMap extends View{
         private final String group;private final Paint p=new Paint(3);

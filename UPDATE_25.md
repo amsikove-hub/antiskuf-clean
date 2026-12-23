@@ -1,0 +1,1 @@
+New home/no equipment and bar-only circuits, coach equipment and duration choices, goal-based rest, visual exercise cards and animation-only filter. Four new animations for reverse lunge, bridge, calf raise and decline pushups bundled into personal APK. Approved home and motivation assets unchanged. No automatic pose recognition.
