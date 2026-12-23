@@ -2,7 +2,7 @@ package com.antiskuf.app;
 final class BackupRules {
  static int kind(String k){
   if(k==null||k.length()>100)return 0;
-  if(k.matches("history|vo2_value|vo2_source|vo2_history|coach_calendar_start|profile_(weight|height|age|bodyfat|lean|muscle)|nut_(kcal|protein|fat|carb)_\\d{4}-\\d{2}-\\d{2}|meals_\\d{4}-\\d{2}-\\d{2}|weight_\\d{4}-\\d{2}-\\d{2}"))return 1;
+  if(k.matches("history|custom_circuit|vo2_value|vo2_source|vo2_history|coach_calendar_start|profile_(weight|height|age|bodyfat|lean|muscle)|nut_(kcal|protein|fat|carb)_\\d{4}-\\d{2}-\\d{2}|meals_\\d{4}-\\d{2}-\\d{2}|weight_\\d{4}-\\d{2}-\\d{2}"))return 1;
   if(k.matches("workout_count|default_rest|cadence|vo2_age|vo2_sex|nutrition_goal|menu_variant|coach_(age|pull|dip|push|equipment|time|goal)|profile_(sex|activity|goal|kcal|protein|fat|carb|maintenance|rest)|(kcal|protein|fat|carb|water)_\\d{4}-\\d{2}-\\d{2}|recovery_\\d{4}-\\d{2}-\\d{2}_(sleep|fatigue|sore|pulse)"))return 2;
   if(k.matches("sound|vibration|event_vibration|rest_bell|guide_voice|street_map_v12|plan_\\d{4}-\\d{2}-\\d{2}_[0-4]|habit[0-5]_\\d{4}-\\d{2}-\\d{2}|recovery_\\d{4}-\\d{2}-\\d{2}_symptom|shopping_\\d{4}-\\d{2}-\\d{2}_-?\\d+_\\d+_\\d+"))return 3;
   if(k.equals("last_duration"))return 4;return 0;

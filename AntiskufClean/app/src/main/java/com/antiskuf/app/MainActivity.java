@@ -104,9 +104,10 @@ public class MainActivity extends Activity {
     private boolean guidedRunning=false, guidedRest=false;
     private TextView guideClock, guideTitle;
     private Button guideAction;
-    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"},{"Отжимания от стены","Приседания","Ягодичный мост","Выпады назад","Подъёмы на носки"},{"Подтягивания","Отжимания","Приседания","Подъёмы на носки"}};
-    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом"};
-    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8}};
+    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"},{"Отжимания от стены","Приседания","Ягодичный мост","Выпады назад","Подъёмы на носки"},{"Подтягивания","Отжимания","Приседания","Подъёмы на носки"},{"Отжимания от стены","Приседания к стулу"}};
+    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом","Мой комплекс"};
+    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8},{5,6}};
+    private static final int CUSTOM_PLAN=8;
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
@@ -133,6 +134,7 @@ public class MainActivity extends Activity {
         outdoor=new OutdoorTracker(this);if(state!=null)outdoor.restore(state);
         voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;});
         if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");circuitRounds=state.getInt("circuitRounds",3);circuitRest=state.getInt("circuitRest",150);guideRestActual=state.getInt("guideRestActual",guidedRestSeconds);circuitTargets=state.getIntArray("circuitTargets");try{guideLog=new JSONArray(state.getString("guideLog","[]"));}catch(Exception ignored){}}
+        if(guidedPlan==CUSTOM_PLAN){try{String[] names=state.getStringArray("customNames");if(names==null||circuitTargets==null||!CustomLogic.valid(circuitRounds,guidedRestSeconds,circuitRest,circuitTargets)||names.length!=circuitTargets.length||guidedStep<0||guidedStep>=names.length||guidedSet<0||guidedSet>=circuitRounds)throw new IllegalArgumentException();for(String name:names)if(!customAllowed(ExerciseMedia.find(name)))throw new IllegalArgumentException();guidePlans[CUSTOM_PLAN]=names.clone();guideTargets[CUSTOM_PLAN]=circuitTargets.clone();}catch(Exception invalid){guidedPlan=-1;guidedRunning=false;guidedRest=false;session=false;started=0;accumulated=0;Toast.makeText(this,"Не удалось восстановить незавершённый комплекс",Toast.LENGTH_LONG).show();}}
         monitor = new HeartMonitor(this, this::updateHeart);
         if(state!=null){freeRestUntil=state.getLong("freeRestUntil");runPlan=state.getInt("runPlan",-1);runPhase=state.getInt("runPhase");runPhaseEnd=state.getLong("runPhaseEnd");runPaused=state.getLong("runPaused");}
         if(state!=null&&runPlan<0&&isOutdoorSport()&&started!=0){accumulated+=Math.max(0,SystemClock.elapsedRealtime()-started);started=0;}if(runPlan>=0){if(started!=0){long now=SystemClock.elapsedRealtime();accumulated+=Math.max(0,now-started);started=0;runPaused=Math.max(1,runPhaseEnd-now);}showRunActive();}else if(guidedPlan>=0)showGuide();else if(state==null && packReady()) showSplash(); else if(session)showTimer();else showHome();
@@ -148,7 +150,7 @@ public class MainActivity extends Activity {
         if(!keep&&isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0){runPaused=Math.max(1,runPhaseEnd-now);refreshRunOnResume=true;}}
         super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);out.putInt("circuitRounds",circuitRounds);out.putInt("circuitRest",circuitRest);out.putInt("guideRestActual",guideRestActual);out.putIntArray("circuitTargets",circuitTargets);out.putString("guideLog",guideLog.toString());
+        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);out.putInt("circuitRounds",circuitRounds);out.putInt("circuitRest",circuitRest);out.putInt("guideRestActual",guideRestActual);out.putIntArray("circuitTargets",circuitTargets);out.putString("guideLog",guideLog.toString());if(guidedPlan==CUSTOM_PLAN)out.putStringArray("customNames",guidePlans[CUSTOM_PLAN]);
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int border) {
@@ -366,7 +368,7 @@ public class MainActivity extends Activity {
         compactRow(new String[]{"Что сегодня?","Как отдыхать?"},new Runnable[]{()->showAssistantQuestion("Что сегодня тренировать?"),()->showAssistantQuestion("Сколько отдыхать?")});
         compactRow(new String[]{"Мой прогресс","Как начать?"},new Runnable[]{()->showAssistantQuestion("Мой прогресс"),()->showAssistantQuestion("Как начать тренировки?")});
         compactRow(new String[]{"Техника","Питание"},new Runnable[]{()->showAssistantQuestion("Техника упражнений"),()->showAssistantQuestion("Питание")});
-        button("Персональный план",YELLOW,this::showCoach);button("Самочувствие",BLUE,this::showRecovery);button("На главную",MUTED,this::showHome);
+        button("Персональный план",YELLOW,this::showCoach);button("Мой комплекс",BLUE,this::showCustomCircuit);button("Самочувствие",BLUE,this::showRecovery);button("На главную",MUTED,this::showHome);
     }
     private ExerciseMedia.Item assistantExercise(String q){
         String normalized=AssistantLogic.normalize(q);ExerciseMedia.Item best=null;int length=0;
@@ -1036,8 +1038,8 @@ public class MainActivity extends Activity {
     private void showGuidePlans(){
         page=3;begin();heading("ГОТОВЫЕ ТРЕНИРОВКИ","Выбери программу и выполняй шаг за шагом");
         if(guidedPlan>=0){button("Продолжить текущую программу",YELLOW,this::showGuide);}
-        button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);button("Календарь тренировок",BLUE,()->showCalendar(0));
-        for(int i=0;i<guideNames.length;i++){final int id=i;inPanel(i==1?MAGENTA:BLUE,()->{
+        button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);button("Календарь тренировок",BLUE,()->showCalendar(0));button("МОЙ КОМПЛЕКС • конструктор",YELLOW,this::showCustomCircuit);
+        for(int i=0;i<CUSTOM_PLAN;i++){final int id=i;inPanel(i==1?MAGENTA:BLUE,()->{
             text(guideNames[id],25,WHITE,true);text(id>=3?"КРУГОВОЙ КОМПЛЕКС • настрой повторения и отдых":id==0?"Начальный уровень • 2 подхода":id==1?"Подготовленный уровень • 3 подхода":"Средний уровень • 2 подхода",15,BLUE,true);
             for(int j=0;j<guidePlans[id].length;j++)text(guidePlans[id][j]+" • "+guideTargets[id][j]+(guidePlans[id][j].equals("Планка")?" сек":" повт."),16,WHITE,false);
             button("Открыть программу",YELLOW,()->prepareGuide(id));
@@ -1048,7 +1050,7 @@ public class MainActivity extends Activity {
     private void prepareGuide(int id){
         if(guidedPlan>=0){showGuide();return;}
         if(session){new AlertDialog.Builder(this).setMessage("Сначала заверши активную свободную тренировку.").setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}
-        if(id>=3){prepareCircuit(id);return;}
+        if(id==CUSTOM_PLAN){showCustomCircuit();return;}if(id>=3){prepareCircuit(id);return;}
         page=3;begin();heading(guideNames[id],"Подготовка • разминка 5–10 минут");
         text("Количество подходов: "+(id==1?3:2)+" на упражнение",18,WHITE,true);
         text("Целевые повторения можно менять во время занятия. Для подтягиваний и брусьев используй опору или помощь при необходимости.",16,MUTED,false);
@@ -1076,9 +1078,47 @@ public class MainActivity extends Activity {
         button("НАЧАТЬ ТРЕНИРОВКУ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
             int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);int[] t=new int[targets.length];for(int i=0;i<t.length;i++)t[i]=circuitNumber(targets[i],1,100);
             if(session||guidedPlan>=0){showTimer();return;}
-            circuitRounds=n;circuitRest=c;circuitTargets=t;guideLog=new JSONArray();guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=s;guideRestActual=s;guidedRest=false;guidedRunning=false;guidedReps=t[0];freeRestUntil=0;restUntil=0;sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Первый круг. "+currentExercise());showGuide();
+            startCircuit(id,t,n,s,c);
         }catch(Exception ex){Toast.makeText(this,"Проверь значения: от 1 до 5 кругов, отдых в указанных пределах, от 1 до 100 повторений.",Toast.LENGTH_LONG).show();}});
         button("Назад",BLUE,this::showGuidePlans);
+    }
+    private void startCircuit(int id,int[] t,int n,int s,int c){
+        if(session||guidedPlan>=0){showTimer();return;}
+        if(id<3||id>=guidePlans.length||t.length!=guidePlans[id].length||!CustomLogic.valid(n,s,c,t))throw new IllegalArgumentException();
+        outdoor.reset();outdoorPermissionAsked=false;
+        circuitRounds=n;circuitRest=c;circuitTargets=t;guideLog=new JSONArray();guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=s;guideRestActual=s;guidedRest=false;guidedRunning=false;guidedReps=t[0];freeRestUntil=0;restUntil=0;sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Первый круг. "+currentExercise());showGuide();
+    }
+    private boolean customAllowed(ExerciseMedia.Item item){
+        if(item==null)return false;return item.category.equals("Турник")||item.category.equals("Брусья")||item.category.equals("Отжимания")||item.category.equals("Ноги")||item.category.equals("Корпус");
+    }
+    private void showCustomCircuit(){
+        if(session||guidedPlan>=0){showTimer();return;}
+        page=3;begin();catalogToolbar(this::showGuidePlans);heading("МОЙ КОМПЛЕКС","Конструктор круговой тренировки");
+        text("Выбери от 2 до 6 упражнений в нужной последовательности. Для планки указывай секунды, для выпадов — суммарное число повторений на обе ноги. Не тренируйся до отказа.",15,MUTED,false);
+        ArrayList<String> options=new ArrayList<>();options.add("Не использовать");for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(customAllowed(item))options.add(item.name);
+        JSONObject saved;try{saved=new JSONObject(prefs.getString("custom_circuit","{}"));}catch(Exception e){saved=new JSONObject();}
+        JSONArray entries=saved.optJSONArray("entries");
+        EditText rounds=circuitField("Кругов (1–5)",saved.optInt("rounds",1)),rest=circuitField("Отдых между упражнениями, с (30–300)",saved.optInt("rest",90)),between=circuitField("Отдых между кругами, с (60–600)",saved.optInt("between",180));
+        android.widget.Spinner[] choices=new android.widget.Spinner[6];EditText[] reps=new EditText[6];
+        String[] labels=options.toArray(new String[0]);
+        for(int i=0;i<6;i++){final int index=i;JSONObject entry=entries==null?null:entries.optJSONObject(i);String def=i==0?"Отжимания от стены":i==1?"Приседания к стулу":"Не использовать";String name=entry!=null?entry.optString("name"):entries==null?def:"Не использовать";
+            inPanel(BLUE,()->{text("Упражнение "+(index+1),17,WHITE,true);choices[index]=trainerChoice(labels,Math.max(0,options.indexOf(name)));reps[index]=circuitField("Повторения (для планки — секунды)",entry==null?5:entry.optInt("count",5));});
+        }
+        button("СОХРАНИТЬ КОМПЛЕКС",BLUE,()->saveCustomCircuit(choices,reps,options,rounds,rest,between,false));button("СОХРАНИТЬ И НАЧАТЬ ПОСЛЕ РАЗМИНКИ",YELLOW,()->saveCustomCircuit(choices,reps,options,rounds,rest,between,true));
+        text("Начинай с посильного объёма. Комплекс хранится на этом телефоне и включается в резервную копию.",14,MUTED,false);button("К готовым программам",BLUE,this::showGuidePlans);button("На главную",MUTED,this::showHome);
+    }
+    private void saveCustomCircuit(android.widget.Spinner[] choices,EditText[] reps,ArrayList<String> options,EditText rounds,EditText rest,EditText between,boolean start){
+        if(session||guidedPlan>=0){showTimer();return;}
+        try{
+            int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);
+            ArrayList<String> names=new ArrayList<>();ArrayList<Integer> counts=new ArrayList<>();JSONArray entries=new JSONArray();
+            for(int i=0;i<choices.length;i++){int index=choices[i].getSelectedItemPosition();if(index<=0)continue;String name=options.get(index);if(!customAllowed(ExerciseMedia.find(name))||names.contains(name))throw new IllegalArgumentException();int count=circuitNumber(reps[i],1,100);names.add(name);counts.add(count);JSONObject row=new JSONObject();row.put("name",name);row.put("count",count);entries.put(row);}
+            int[] targets=new int[counts.size()];for(int i=0;i<targets.length;i++)targets[i]=counts.get(i);if(!CustomLogic.valid(n,s,c,targets))throw new IllegalArgumentException();
+            JSONObject plan=new JSONObject();plan.put("rounds",n);plan.put("rest",s);plan.put("between",c);plan.put("entries",entries);
+            if(!prefs.edit().putString("custom_circuit",plan.toString()).commit())throw new java.io.IOException();
+            if(start){if(recoveryState()==2){Toast.makeText(this,"Сегодня лучше отложить тренировку и оценить самочувствие",Toast.LENGTH_LONG).show();showRecovery();return;}guidePlans[CUSTOM_PLAN]=names.toArray(new String[0]);guideTargets[CUSTOM_PLAN]=targets.clone();startCircuit(CUSTOM_PLAN,targets,n,s,c);}
+            else{Toast.makeText(this,"Твой комплекс сохранён",Toast.LENGTH_SHORT).show();showCustomCircuit();}
+        }catch(IllegalArgumentException e){Toast.makeText(this,"Выбери 2–6 разных упражнений, 1–100 повторений или секунд и допустимое время отдыха.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Не удалось сохранить комплекс",Toast.LENGTH_LONG).show();}
     }
     private void showSetLog(JSONObject item){page=3;begin();heading("ДНЕВНИК ПОДХОДОВ",item.optString("sport"));JSONArray log=item.optJSONArray("exercise_log");if(log!=null)for(int i=0;i<log.length();i++){JSONObject set=log.optJSONObject(i);if(set!=null)text((item.has("rounds")?"Круг ":"Подход ")+set.optInt("round")+" • "+set.optString("exercise")+" — "+set.optInt("count")+" "+set.optString("unit"),17,WHITE,false);}button("К дневнику",YELLOW,this::showHistory);}
     private int guideSetTarget(){return guidedPlan>=3?circuitRounds:guidedPlan==1?3:2;}
