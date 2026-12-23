@@ -1,0 +1,1 @@
+Use exact approved artwork on home, with original lettering, crown and family portrait, full poster in separate brochure screen. Native interactive controls and genuine progress unchanged. Demo numbers remain only in labelled brochure. Personal art added locally to signed APK.

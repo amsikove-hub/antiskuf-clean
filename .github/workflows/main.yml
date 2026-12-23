@@ -2,7 +2,7 @@ name: ANTISKUF APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, update-03-haptics, update-04-dashboard, update-05-personal, update-06-nutrition, update-07-guided-training, update-08-bundled-media, update-10-running, update-11-gps, update-12-map-ui, update-13-motivation, update-16-family-ui, update-17-hero, update-18-lightning]
+    branches: [main, update-03-haptics, update-04-dashboard, update-05-personal, update-06-nutrition, update-07-guided-training, update-08-bundled-media, update-10-running, update-11-gps, update-12-map-ui, update-13-motivation, update-16-family-ui, update-17-hero, update-18-lightning, update-19-approved]
 
 jobs:
   build:

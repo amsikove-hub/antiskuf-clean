@@ -200,23 +200,13 @@ public class MainActivity extends Activity {
     }
     private void showHome(){
         page=0;begin();
-        FrameLayout hero=new FrameLayout(this);hero.setBackground(shape(0xff080f24,BLUE));hero.setClipToOutline(true);
-        int width=getResources().getDisplayMetrics().widthPixels-dp(20);int height=Math.round(width*1.12f);
-        content.addView(hero,new LinearLayout.LayoutParams(-1,height));
-        ImageView image=new ImageView(this);Bitmap cover=assetBitmap("personal/pointing.jpg");if(cover==null)cover=localBitmap("cover.jpg");image.setImageBitmap(cover);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setContentDescription("Семейная обложка");hero.addView(image,new FrameLayout.LayoutParams(-1,-1));
-        View shade=new View(this);shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xc900071b,0x0000071b,0x0000071b,0xdb03081a}));hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
-        View crown=heroCrown();heroPlace(hero,crown,dp(54),dp(29),Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(6),0,0);
-        TextView menu=heroLabel("☰",23,WHITE,false);heroPlace(hero,menu,dp(44),dp(44),Gravity.TOP|Gravity.LEFT,dp(2),0,0,0);menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
-        TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(hero,settings,dp(44),dp(44),Gravity.TOP|Gravity.RIGHT,0,0,dp(2),0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
-        TextView brand=heroLabel("АНТИСКУФ",43,WHITE,true);brand.setShadowLayer(dp(4),0,dp(2),0xffd632ff);brand.setSingleLine(true);heroPlace(hero,brand,-1,dp(49),Gravity.TOP,dp(5),dp(34),dp(5),0);
-        brand.post(()->{float w=brand.getPaint().measureText(brand.getText().toString());brand.getPaint().setShader(new LinearGradient(0,0,Math.max(1,w),brand.getTextSize(),new int[]{0xfff8f6ff,0xfff8f6ff,0xff21e1ff,0xffb13cff},new float[]{0f,.45f,.72f,1f},Shader.TileMode.CLAMP));brand.invalidate();});
-        TextView tagline=heroLabel("СПОРТ • ЗДОРОВЬЕ • ХАРАКТЕР 40+",12,YELLOW,true);heroPlace(hero,tagline,-1,dp(19),Gravity.TOP,0,dp(82),0,0);
-        LinearLayout slogan=new LinearLayout(this);slogan.setOrientation(LinearLayout.VERTICAL);slogan.setGravity(Gravity.LEFT);
-        TextView first=heroLabel("После 40 —\nжизнь только",19,WHITE,true);first.setGravity(Gravity.LEFT);first.setShadowLayer(dp(3),0,0,BG);slogan.addView(first);
-        TextView last=heroLabel("начинается!",21,YELLOW,true);last.setGravity(Gravity.LEFT);last.setShadowLayer(dp(3),0,0,BG);slogan.addView(last);
-        heroPlace(hero,slogan,Math.round(width*.44f),-2,Gravity.TOP|Gravity.LEFT,dp(12),dp(106),0,0);
-        TextView bottom=heroLabel("ДВИГАЙСЯ. ТРЕНИРУЙСЯ. МОЛОДЕЙ!",13,YELLOW,true);bottom.setShadowLayer(dp(3),0,0,BG);heroPlace(hero,bottom,-1,dp(24),Gravity.BOTTOM,0,0,0,dp(57));
-        Button start=new Button(this);start.setText(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶");start.setAllCaps(false);start.setTextSize(17);start.setTypeface(Typeface.DEFAULT,Typeface.BOLD_ITALIC);start.setTextColor(BG);GradientDrawable gold=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xfffff477,0xffffcd20});gold.setCornerRadius(dp(16));start.setBackground(gold);heroPlace(hero,start,-1,dp(48),Gravity.BOTTOM,dp(9),0,dp(9),dp(7));start.setOnClickListener(v->{if(session||guidedPlan>=0)showTimer();else showSports();});
+        FrameLayout header=new FrameLayout(this);content.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView menu=heroLabel("☰",24,WHITE,false);heroPlace(header,menu,dp(48),dp(48),Gravity.LEFT,0,0,0,0);menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
+        TextView title=heroLabel("СПОРТ • ЗДОРОВЬЕ • 40+",15,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
+        TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(header,settings,dp(48),dp(48),Gravity.RIGHT,0,0,0,0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
+        Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");
+        if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
+        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
         compactRow(new String[]{"План дня","МПК / форма","Часы / BLE"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
         compactRow(new String[]{"Таймер отдыха","Привычки","Мой профиль"},new Runnable[]{this::showRestPage,this::showHabits,this::showNutritionProfile});
         inPanel(MAGENTA,()->{
@@ -230,7 +220,13 @@ public class MainActivity extends Activity {
         homeTechnique("Отжимания","push","Отжимания",MAGENTA);
         homeTechnique("Приседания","squat","Ноги",BLUE);
         compactRow(new String[]{"Все упражнения","Мои достижения"},new Runnable[]{this::showExercises,this::showHistory});
+        button("Фирменная брошюра • АНТИСКУФ",PURPLE,this::showApprovedPoster);
         navBar(0);
+    }
+    private void showApprovedPoster(){
+        page=3;begin();heading("АНТИСКУФ","Фирменная иллюстрация • демонстрационные показатели на картинке");
+        Bitmap art=assetBitmap("personal/approved_poster.png");if(art!=null){ImageView v=new ImageView(this);v.setImageBitmap(art);v.setAdjustViewBounds(true);v.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(v,new LinearLayout.LayoutParams(-1,-2));}
+        button("На главную",YELLOW,this::showHome);
     }
     private void showRestPage(){page=3;begin();heading("ОТДЫХ","Таймер для любой тренировки");addRestControls();button("На главную",YELLOW,this::showHome);}
     private void sportTile(String title,String sub,String asset,int accent,Runnable action){
