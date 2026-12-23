@@ -49,12 +49,12 @@ final class TechniqueMotion extends View {
   boolean wall=one("wallpush"),incline=one("inclinepush","australian"),decline=one("declinepush"),knees=one("kneepush"),plank=one("plank","shouldertap"),pike=one("pikepush");
   if(wall){
    equip(c,66,34,66,FLOOR);V foot=v(257,FLOOR-5),hand=v(72,113);
-   float ang=(float)Math.toRadians(222+17*t);V s=polar(foot,152,ang),h=mix(s,foot,.47f),head=polar(s,19,ang);
+   float ang=(float)Math.toRadians(222-15*t);V s=polar(foot,152,ang),h=mix(s,foot,.47f),head=polar(s,19,ang);
    person(c,s,h,head,joint(s,hand,44,43,-1),hand,joint(add(s,3,2),add(hand,5,6),44,43,-1),add(hand,5,6),mix(h,foot,.53f),foot,mix(h,add(foot,7,-4),.53f),add(foot,7,-4));return;
   }
-  float fy=decline?188:FLOOR-5,hy=incline?179:FLOOR-5;float fx=302;
+  float fy=decline?188:FLOOR-5,hy=incline?179:FLOOR-5;float fx=incline?277:302;
   if(incline)bench(c,66,184,75);if(decline)bench(c,277,193,65);
-  V foot=v(fx,fy),hand=v(101,hy);
+  V foot=v(fx,fy),hand=v(incline?117:101,hy);
   float sy=hy-78+37*t;if(plank)sy=hy-59;if(pike)sy=hy-63+30*t;
   float length=knees?140:195;float dy=sy-fy;
   float sx=fx-(float)Math.sqrt(Math.max(0,length*length-dy*dy));
@@ -78,7 +78,7 @@ final class TechniqueMotion extends View {
   equip(c,38,28,322,28);equip(c,38,28,38,FLOOR);equip(c,322,28,322,FLOOR);
   float grip=one("wide","archer")?73:one("narrow","chin")?29:48;
   if(one("scapular"))t*=.18f;if(one("negative"))t=1-t;
-  float x=180+(one("archer")?22*t:0),y=108-47*t;
+  float x=180+(one("archer")?15*t:0),y=(grip>60?90:106)-(grip>60?29:45)*t;
   V s=v(x,y),h=add(s,0,58),head=add(s,0,-21);
   V left=add(s,-15,0),right=add(s,15,0),l=v(180-grip,28),r=v(180+grip,28);
   leg(c,add(h,-8,0),add(h,-10,35),add(h,-10,72),true);leg(c,add(h,8,0),add(h,10,35),add(h,10,72),false);
@@ -88,7 +88,7 @@ final class TechniqueMotion extends View {
  }
  private void dip(Canvas c,float t){
   equip(c,83,130,138,130);equip(c,222,130,277,130);equip(c,100,130,100,FLOOR);equip(c,260,130,260,FLOOR);
-  float y=48+36*t;boolean raise=one("kneeraise","legraise","lsit");if(raise)y=49;
+  float y=48+36*t;boolean raise=one("kneeraise","legraise","lsit");if(raise)y=49;if(one("lsit"))t=1;
   V s=v(180,y),h=add(s,0,57);V l=v(116,130),r=v(244,130);
   V k1=raise?add(h,-12+26*t,36-44*t):add(h,-12,37),k2=add(k1,23,0);
   V f1=raise?add(k1,one("kneeraise")?-9:33,one("kneeraise")?32:8):add(k1,0,36),f2=add(f1,23,0);
@@ -117,10 +117,37 @@ final class TechniqueMotion extends View {
   V s=v(93,220),h=v(155,215-44*t),foot=v(247,FLOOR-5),k=joint(h,foot,53,53,-1);
   person(c,s,h,v(68,217),v(117,237),v(146,240),v(112,232),v(140,236),k,foot,add(k,6,-4),add(foot,6,-4));
  }
+ private void skiFront(Canvas c,double phase){
+  double a=phase*2*Math.PI;float wave=(float)Math.sin(a),q=(float)(.5-.5*Math.cos(a));
+  boolean brake=one("ski_brake"),herring=one("ski_herringbone"),single=one("ski_one"),poles=one("ski_poles"),step=one("ski_step");
+  float width=brake?42+15*q:poles?25:38+9*q;
+  float shift=single?23:brake||poles?0:15*wave;
+  V h=v(180+shift,145+10*q),s=add(h,0,-58),head=add(s,0,-21);
+  V fl=v(180-width,FLOOR-9),fr=v(180+width,FLOOR-9);
+  if(single)fr=add(fr,-12,-30);
+  if(step){fl=add(fl,0,-16*Math.max(0,wave));fr=add(fr,0,-16*Math.max(0,-wave));}
+  float angle=brake?-.35f-.2f*q:herring?.56f:step?.25f*wave:single?0:.28f;
+  for(int side:new int[]{-1,1}){
+    V f=side<0?fl:fr;float skew=side*angle;
+    V front=polar(f,47,-1.57f+skew),rear=polar(f,36,1.57f+skew);
+    line(c,rear,front,side<0?0xff527baf:SKY,7);
+    disk(c,front,3,SKY);
+  }
+  V hl=add(h,-9,0),hr=add(h,9,0),kl=joint(hl,fl,51,51,-1),kr=joint(hr,fr,51,51,1);
+  V sl=add(s,-14,0),sr=add(s,14,0);
+  V handL=add(sl,-26,22+26*(poles?q:Math.max(0,wave))),handR=add(sr,26,22+26*(poles?q:Math.max(0,-wave)));
+  if(!one("ski_legs","ski_one")){
+    line(c,handL,polar(handL,104,1.77f+.12f*wave),STEEL,3);
+    line(c,handR,polar(handR,104,1.37f+.12f*wave),STEEL,3);
+  }
+  leg(c,hl,kl,fl,true);leg(c,hr,kr,fr,false);torso(c,s,h,head);
+  limb(c,sl,joint(sl,handL,37,35,1),handL,false,ACTIVE);limb(c,sr,joint(sr,handR,37,35,-1),handR,false,ACTIVE);
+ }
  private void gait(Canvas c,double phase){
   boolean ski=one("ski","skate","ski_balance","ski_poles","ski_warmup","ski_brake","ski_herringbone","ski_step","ski_one","ski_legs","ski_diagonal");
   boolean cycle=one("bike"),swim=one("swim"),snow=one("snow"),box=one("box"),staticBalance=one("run_balance"),armsOnly=one("run_arms");
   float a=(float)(phase*2*Math.PI),wave=(float)Math.sin(a),opp=(float)Math.sin(a+(float)Math.PI);
+  if(one("ski_brake","ski_herringbone","ski_step","ski_one","ski_legs","ski_poles","skate")){skiFront(c,phase);return;}
   if(swim){for(int i=0;i<5;i++)line(c,v(30,170+i*15),v(330,170+i*15),0xff235c8c,2);
    V s=v(113,131),h=v(187,143),head=v(93,127);V e=polar(s,35,a),hand=polar(e,33,a+.35f),e2=polar(s,35,a+(float)Math.PI),hand2=polar(e2,33,a+(float)Math.PI+.35f);
    V k=polar(h,43,wave*.20f),k2=polar(h,43,opp*.20f);person(c,s,h,head,e,hand,e2,hand2,k,polar(k,40,opp*.27f),k2,polar(k2,40,wave*.27f));return;
@@ -165,6 +192,7 @@ final class TechniqueMotion extends View {
   super.onDraw(c);long now=SystemClock.uptimeMillis();double period=one("slowpush","dipslow","negative")?5000:one("run","bike","quickfeet","box")?1500:3000;
   if(playing&&last!=0)phase=(phase+Math.min(80,now-last)/(period*(slow?2:1)))%1;last=now;
   float t=(float)(.5-.5*Math.cos(phase*2*Math.PI));
+  if(one("pausepush","dippause"))t=Math.min(1f,t*1.25f);
   c.drawColor(0xff10182d);float scale=Math.min(getWidth()/360f,getHeight()/278f);c.save();c.translate((getWidth()-360*scale)/2,(getHeight()-278*scale)/2);c.scale(scale,scale);
   line(c,v(22,FLOOR),v(338,FLOOR),0xff384c69,2);
   if(one("pull","wide","narrow","chin","neutral","australian","scapular","assistedpull","negative","archer","weightedpull","bars"))pull(c,t);
