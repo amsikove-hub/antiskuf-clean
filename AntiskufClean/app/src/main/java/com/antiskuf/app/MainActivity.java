@@ -80,8 +80,9 @@ public class MainActivity extends Activity {
     private int runPlan=-1,runPhase=0;
     private long runPhaseEnd=0,runPaused=0;
     private TextView runClock;
-    private final String[] runNames={"Бег с нуля","Лёгкий бег","Интервальный бег"};
-    private final int[][] runTimes={{300,60,120,60,120,60,120,60,120,60,120,300},{300,900,300},{300,120,90,120,90,120,90,120,90,300}};
+    private final String[] runNames={"Бег с нуля","Лёгкий бег","Интервальный бег","Лыжи • классический ход","Лыжи • коньковый ход","Лыжи • интервальная выносливость"};
+    private final int[][] runTimes={{300,60,120,60,120,60,120,60,120,60,120,300},{300,900,300},{300,120,90,120,90,120,90,120,90,300},{300,300,120,300,120,300},{300,240,120,240,120,240,120,300},{600,180,120,180,120,180,120,180,120,300}};
+    private boolean skiPlan(){return runPlan>=3;}
     private TextView freeRestLabel;
     private android.media.ToneGenerator restTone;
     private TextToSpeech voice;
@@ -183,6 +184,7 @@ public class MainActivity extends Activity {
         button(guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ПРОГРАММУ":"▶ ГОТОВЫЕ ТРЕНИРОВКИ",YELLOW,()->{if(guidedPlan>=0)showGuide();else showGuidePlans();});
         button("Упражнения • видео и техника",BLUE,this::showExercises);
         button("БЕГ • техника и программы",YELLOW,this::showRunning);
+        button("ЛЫЖИ • техника и планы",BLUE,this::showSki);
         button("Моя тренированность • МПК",PURPLE,this::showFitness);
         button("МОТИВАЦИЯ • МОИ ПОБЕДЫ",YELLOW,this::showMotivation);
         addRestControls();
@@ -228,6 +230,7 @@ public class MainActivity extends Activity {
         inPanel(PURPLE,()->{text("ПЛАН ТРЕНИРОВКИ",18,BLUE,true);text(advice,17,WHITE,false);});
         addRestControls();
         if(name.equals("Бег"))button("Беговые упражнения и интервалы",YELLOW,this::showRunning);
+        if(name.equals("Лыжи"))button("Лыжные программы и техника",YELLOW,this::showSki);
         if(name.equals("Турники и брусья")||name.equals("Фитнес")){button("Готовая программа • подходы и отдых",YELLOW,this::showGuidePlans);button("Техника упражнений",BLUE,this::showExercises);}
         button("▶  Начать "+name,YELLOW,()->{if(session&&!sport.equals(name)){new AlertDialog.Builder(this).setMessage("Сначала заверши текущую тренировку: "+sport).setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();}else{sport=name;showTimer();}});
         button("На главную",MUTED,this::showHome);
@@ -241,7 +244,7 @@ public class MainActivity extends Activity {
     private void showExercises(){showExerciseCategory("Все");}
     private void showExerciseCategory(String category){
         page=3;begin();heading("КАТАЛОГ УПРАЖНЕНИЙ","Турник • брусья • ноги • корпус • кардио");
-        for(String cat:new String[]{"Все","Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые"})button(cat,cat.equals(category)?YELLOW:BLUE,()->showExerciseCategory(cat));
+        for(String cat:new String[]{"Все","Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"})button(cat,cat.equals(category)?YELLOW:BLUE,()->showExerciseCategory(cat));
         for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(!category.equals("Все")&&!category.equals(item.category))continue;inPanel(BLUE,()->{
             text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
             if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){thumb.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
@@ -419,22 +422,43 @@ public class MainActivity extends Activity {
         button("Посчитать каденс вручную",BLUE,()->{EditText f=new EditText(this);f.setInputType(InputType.TYPE_CLASS_NUMBER);f.setHint("Шагов обеими ногами за 30 секунд");new AlertDialog.Builder(this).setTitle("Каденс").setView(f).setNegativeButton("Отмена",null).setPositiveButton("Рассчитать",(d,x)->{try{int n=Integer.parseInt(f.getText().toString());if(n<1||n>150)throw new Exception();prefs.edit().putInt("cadence",n*2).apply();showRunning();}catch(Exception ex){Toast.makeText(this,"Проверь число шагов",Toast.LENGTH_SHORT).show();}}).show();});
         if(prefs.contains("cadence"))text("Последний ручной замер: "+prefs.getInt("cadence",0)+" шаг/мин",19,YELLOW,true);
         button("Специальные беговые упражнения",YELLOW,()->showExerciseCategory("Беговые"));
-        for(int p=0;p<runNames.length;p++){final int id=p;inPanel(BLUE,()->{text(runNames[id],23,WHITE,true);text(id==0?"25 мин • 5 × (1 мин бег + 2 мин шаг)":id==1?"25 мин • 5 разминка + 15 бег + 5 заминка":"24 мин • 4 × (2 мин бег + 90 сек шаг), разминка и заминка",15,BLUE,false);button("Начать программу",YELLOW,()->startRun(id));});}
+        for(int p=0;p<3;p++){final int id=p;inPanel(BLUE,()->{text(runNames[id],23,WHITE,true);text(id==0?"25 мин • 5 × (1 мин бег + 2 мин шаг)":id==1?"25 мин • 5 разминка + 15 бег + 5 заминка":"24 мин • 4 × (2 мин бег + 90 сек шаг), разминка и заминка",15,BLUE,false);button("Начать программу",YELLOW,()->startRun(id));});}
         text("Все интервалы в комфортном темпе, не спринт. При боли, головокружении или необычной одышке прекрати занятие.",14,MUTED,false);
         addRestControls();button("На главную",MUTED,this::showHome);
+    }
+    private void showSki(){
+        page=3;begin();heading("БЕГОВЫЕ ЛЫЖИ","Классика • коньковый ход • выносливость");
+        if(runPlan>=0)button("Продолжить текущую программу",YELLOW,this::showRunActive);
+        ExerciseMedia.Item ski=ExerciseMedia.find("Лыжи");addMotion(ski,270);muscleText(ski);
+        text("Подготовка: подходящая зимняя одежда, исправные крепления, палки, знакомая трасса. Начинай с ровного участка и посильного темпа. Учитывай погоду и состояние снега.",16,WHITE,false);
+        button("Техника и специальные упражнения",BLUE,()->showExerciseCategory("Лыжные"));
+        button("Классический ход • движение",BLUE,()->showExercise(ski));
+        for(int p=3;p<runNames.length;p++){final int id=p;inPanel(PURPLE,()->{
+            text(runNames[id],23,WHITE,true);
+            int seconds=0;for(int t:runTimes[id])seconds+=t;
+            text((seconds/60)+" мин "+(seconds%60==0?"":(seconds%60)+" сек"),20,YELLOW,true);
+            text(id==3?"5 мин разминка • 2 × (5 мин ход + 2 мин восстановление) • 5 мин заминка":id==4?"5 мин разминка • 3 × (4 мин коньковый + 2 мин лёгкий ход) • 5 мин заминка":"10 мин разминка • 4 × (3 мин устойчивый темп + 2 мин лёгкий ход) • 5 мин заминка",16,WHITE,false);
+            button("Начать лыжную тренировку",YELLOW,()->startRun(id));
+        });}
+        text("ПЛАН НА 8 НЕДЕЛЬ",23,YELLOW,true);
+        String[][] weeks={{"1–2 недели","2 выхода по 20–30 мин • ровная трасса, техника и лёгкий ход."},{"3–4 недели","2–3 выхода по 25–40 мин при хорошем восстановлении • постепенно увеличивай время."},{"5–6 недели","2–3 выхода • один с умеренными интервалами, остальные лёгкие."},{"7–8 недели","2–3 выхода • один спокойный контрольный маршрут. Сравни самочувствие, время и пульс, учитывая условия."}};
+        for(String[] week:weeks)inPanel(BLUE,()->{text(week[0],19,YELLOW,true);text(week[1],16,WHITE,false);});
+        text("Это ориентир, а не обязательный объём. Сокращай занятие при усталости, холоде или плохих условиях. Дни отдыха между нагрузками. При боли, необычной одышке, головокружении остановись.",14,MUTED,false);
+        text("GPS измеряет дистанцию и скорость. Шагомер телефона не измеряет лыжные циклы точно.",14,MUTED,false);
+        addRestControls();button("На главную",YELLOW,this::showHome);
     }
     private void startRun(int id){
         if(runPlan>=0){showRunActive();return;}if(session||guidedPlan>=0){Toast.makeText(this,"Сначала заверши активную тренировку",Toast.LENGTH_LONG).show();return;}
         outdoor.reset();outdoorPermissionAsked=false;runPlan=id;runPhase=0;runPaused=0;freeRestUntil=0;runPhaseEnd=SystemClock.elapsedRealtime()+runTimes[id][0]*1000L;
-        sport="Бег: "+runNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем разминку.");showRunActive();requestOutdoor();syncOutdoor();
+        sport=id>=3?runNames[id]:"Бег: "+runNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем разминку.");showRunActive();requestOutdoor();syncOutdoor();
     }
     private boolean runIsWork(){return runPhase>0&&runPhase<runTimes[runPlan].length-1&&runPhase%2==1;}
-    private String runPhaseName(){return runPhase==0?"РАЗМИНКА • шаг":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • шаг":runIsWork()?"ЛЁГКИЙ БЕГ":"ВОССТАНОВЛЕНИЕ • шаг";}
+    private String runPhaseName(){if(skiPlan())return runPhase==0?"РАЗМИНКА • лёгкий ход":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • лёгкий ход":runIsWork()?(runPlan==4?"КОНЬКОВЫЙ ХОД":runPlan==3?"КЛАССИЧЕСКИЙ ХОД":"РАБОЧИЙ ОТРЕЗОК"):"ВОССТАНОВЛЕНИЕ • лёгкий ход";return runPhase==0?"РАЗМИНКА • шаг":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • шаг":runIsWork()?"ЛЁГКИЙ БЕГ":"ВОССТАНОВЛЕНИЕ • шаг";}
     private void showRunActive(){
         if(runPlan<0){showRunning();return;}page=8;begin();heading(runNames[runPlan],"Интервал "+(runPhase+1)+" / "+runTimes[runPlan].length);
-        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runRing=addRing("БЕГОВОЙ ИНТЕРВАЛ");runClock=text("",1,MUTED,false);runClock.setVisibility(View.GONE);addOutdoorPanel();
+        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runRing=addRing(skiPlan()?"ЛЫЖНЫЙ ИНТЕРВАЛ":"БЕГОВОЙ ИНТЕРВАЛ");runClock=text("",1,MUTED,false);runClock.setVisibility(View.GONE);addOutdoorPanel();
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
-        ExerciseMedia.Item item=ExerciseMedia.find(runIsWork()?"Бег":"Ходьба");addMotion(item,220);muscleText(item);
+        ExerciseMedia.Item item=ExerciseMedia.find(skiPlan()?(runPlan==4?"Коньковый ход":"Лыжи"):(runIsWork()?"Бег":"Ходьба"));addMotion(item,220);muscleText(item);
         button(runPaused>0?"Продолжить":"Пауза",PURPLE,()->{long now=SystemClock.elapsedRealtime();if(runPaused>0){runPhaseEnd=now+runPaused;runPaused=0;started=now;requestOutdoor();}else{runPaused=Math.max(1,runPhaseEnd-now);if(started!=0)accumulated+=now-started;started=0;}syncOutdoor();showRunActive();});
         if(!runIsWork())button("Продлить отдых на 30 секунд",BLUE,()->{if(runPaused>0)runPaused+=30000;else runPhaseEnd+=30000;updateRun();});
         button("Следующий интервал",BLUE,this::nextRun);
@@ -485,7 +509,7 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
         String[] labels={"−","Весь маршрут","+"};for(int i=0;i<3;i++){final int index=i;Button b=new Button(this);b.setText(labels[i]);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackground(shape(SURFACE,BLUE));row.addView(b,new LinearLayout.LayoutParams(0,dp(48),i==1?2:1));b.setOnClickListener(x->{if(index==1)v.fit();else v.zoom(index==0?-1:1);});}
     }
-    private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.equals("Лыжи");}
+    private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.startsWith("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions();}}
     private void syncOutdoor(){
         if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();if(active)outdoor.start();else outdoor.stop();
@@ -615,7 +639,7 @@ public class MainActivity extends Activity {
             button("Открыть программу",YELLOW,()->prepareGuide(id));
         });}
         text("Выбирай посильные повторения. Не работай через боль, головокружение или выраженную одышку. Отдыхай дольше при необходимости.",14,MUTED,false);
-        button("Беговые программы",YELLOW,this::showRunning);button("Другие виды спорта • свободная тренировка",BLUE,this::showSports);button("На главную",MUTED,this::showHome);
+        button("Беговые программы",YELLOW,this::showRunning);button("Лыжные программы",BLUE,this::showSki);button("Другие виды спорта • свободная тренировка",BLUE,this::showSports);button("На главную",MUTED,this::showHome);
     }
     private void prepareGuide(int id){
         if(guidedPlan>=0){showGuide();return;}

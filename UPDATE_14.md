@@ -1,0 +1,2 @@
+# Ski plans and motivation
+Three timed ski plans, 8-week adaptable outline, ski technique catalog, GPS/pulse, circular intervals, sound/rest, post-workout achievements and motivation. Classic ski animation is bundled from previous APK. Other media only when validated. Previous functions preserved. Foreground-only tracking.

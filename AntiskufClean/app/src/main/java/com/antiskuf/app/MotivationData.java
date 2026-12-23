@@ -11,7 +11,7 @@ final class MotivationData {
  new Quote("Чемпионы продолжают играть, пока не сделают всё правильно.","Билли Джин Кинг","US Open, Champions of equality, 2023","https://www.usopen.org/en_US/news/articles/2023-08-15/champions_of_equality_just_keep_playing.html")
  };
  static final String[] TOPICS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Бокс","Сноуборд","Восстановление","Фитнес","Дисциплина","Возвращение после 40"};
- static int category(String s){if(s.startsWith("Бег"))return 1;for(int i=0;i<TOPICS.length;i++)if(TOPICS[i].equals(s))return i;return 0;}
+ static int category(String s){if(s.startsWith("Бег"))return 1;if(s.startsWith("Лыжи"))return 4;for(int i=0;i<TOPICS.length;i++)if(TOPICS[i].equals(s))return i;return 0;}
  static final String[] TITLES={"Характер строится подход за подходом","Каждый километр — твой","Шаг за шагом","Свой маршрут, свой темп","Зима не отменяет движение","Сила спокойного ритма","Победа начинается с контроля","Равновесие важнее скорости","Отдых — часть работы","Сильнее собственной привычки","Дисциплина без перегибов","После 40 — новый старт"};
  static final String[] ARTICLES={
  "Турник и брусья не требуют от тебя чужих рекордов. Каждый качественный подход — работа над собственной силой. Даже несколько повторений с опорой имеют смысл, если ты постепенно осваиваешь движение. Следи за техникой и оставляй запас сил. Твоя сегодняшняя работа записана, и в следующий раз будет с чем сравнить.",
