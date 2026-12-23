@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
     private JSONArray guideLog=new JSONArray();
     private final TextView[] outdoorValues=new TextView[6];
     private TextView runSatellite,runAltitude;
-    private boolean runDashboard;
+    private boolean runDashboard;private int skiCadence;private boolean skiFree(){return sport.startsWith("Лыжи")&&runPlan<0;}
     private boolean guidedRunning=false, guidedRest=false;
     private TextView guideClock, guideTitle;
     private Button guideAction;
@@ -113,9 +113,9 @@ public class MainActivity extends Activity {
     private long started = 0, accumulated = 0;
     private boolean session = false, firstPulse = false, foreground = false;
     private boolean refreshRunOnResume=false;
-    private boolean backgroundRun(){return session&&started!=0&&runPlan<0&&sport.equals("Бег");}
+    private boolean backgroundRun(){return session&&started!=0&&runPlan<0&&(sport.equals("Бег")||skiFree());}
     private void stopRunService(){RunService.disarm();stopService(new Intent(this,RunService.class));}
-    private boolean launchRunService(){try{RunService.arm(outdoor);startForegroundService(new Intent(this,RunService.class));return true;}catch(RuntimeException ex){RunService.disarm();Toast.makeText(this,"Фоновая запись недоступна. Бег будет записываться только при открытом приложении.",Toast.LENGTH_LONG).show();return false;}}
+    private boolean launchRunService(){try{RunService.arm(outdoor,sport);startForegroundService(new Intent(this,RunService.class));return true;}catch(RuntimeException ex){RunService.disarm();Toast.makeText(this,"Фоновая запись недоступна. Маршрут будет записываться только при открытом приложении.",Toast.LENGTH_LONG).show();return false;}}
     private TextView timerState;
     private static final long[] SENSOR = {0,180,120,180}, START = {0,220}, FINISH = {0,700,220,700,220,1000};
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -130,8 +130,9 @@ public class MainActivity extends Activity {
             session = state.getBoolean("session",started!=0 || accumulated!=0);
             sport=state.getString("sport",sport); pulseCount=state.getInt("pulseCount"); pulseMax=state.getInt("pulseMax"); pulseSum=state.getLong("pulseSum"); ArrayList<Integer> restored=state.getIntegerArrayList("samples"); if(restored!=null) samples.addAll(restored);
         }
+    private void measureSkiCadence(){EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setHint("Циклы за 30 секунд");new AlertDialog.Builder(this).setTitle("Каденс лыжного хода").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Записать",(d,x)->{try{int n=RunMetrics.skiCadence(Integer.parseInt(input.getText().toString().trim()));if(n<=0)throw new IllegalArgumentException();skiCadence=n;syncOutdoor();}catch(Exception e){Toast.makeText(this,"Укажи от 1 до 150 циклов",Toast.LENGTH_SHORT).show();}}).show();}
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
-        outdoor=new OutdoorTracker(this);if(state!=null)outdoor.restore(state);
+        outdoor=new OutdoorTracker(this);if(state!=null){outdoor.restore(state);skiCadence=state.getInt("skiCadence",0);}
         voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;});
         if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");circuitRounds=state.getInt("circuitRounds",3);circuitRest=state.getInt("circuitRest",150);guideRestActual=state.getInt("guideRestActual",guidedRestSeconds);circuitTargets=state.getIntArray("circuitTargets");try{guideLog=new JSONArray(state.getString("guideLog","[]"));}catch(Exception ignored){}}
         if(guidedPlan==CUSTOM_PLAN){try{String[] names=state.getStringArray("customNames");if(names==null||circuitTargets==null||!CustomLogic.valid(circuitRounds,guidedRestSeconds,circuitRest,circuitTargets)||names.length!=circuitTargets.length||guidedStep<0||guidedStep>=names.length||guidedSet<0||guidedSet>=circuitRounds)throw new IllegalArgumentException();for(String name:names)if(!customAllowed(ExerciseMedia.find(name)))throw new IllegalArgumentException();guidePlans[CUSTOM_PLAN]=names.clone();guideTargets[CUSTOM_PLAN]=circuitTargets.clone();}catch(Exception invalid){guidedPlan=-1;guidedRunning=false;guidedRest=false;session=false;started=0;accumulated=0;Toast.makeText(this,"Не удалось восстановить незавершённый комплекс",Toast.LENGTH_LONG).show();}}
@@ -150,7 +151,7 @@ public class MainActivity extends Activity {
         if(!keep&&isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0){runPaused=Math.max(1,runPhaseEnd-now);refreshRunOnResume=true;}}
         super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);out.putInt("circuitRounds",circuitRounds);out.putInt("circuitRest",circuitRest);out.putInt("guideRestActual",guideRestActual);out.putIntArray("circuitTargets",circuitTargets);out.putString("guideLog",guideLog.toString());if(guidedPlan==CUSTOM_PLAN)out.putStringArray("customNames",guidePlans[CUSTOM_PLAN]);
+        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);out.putInt("circuitRounds",circuitRounds);out.putInt("circuitRest",circuitRest);out.putInt("guideRestActual",guideRestActual);out.putIntArray("circuitTargets",circuitTargets);out.putString("guideLog",guideLog.toString());out.putInt("skiCadence",skiCadence);if(backgroundRun()){out.putLong("accumulated",elapsed());out.putLong("started",0);}if(guidedPlan==CUSTOM_PLAN)out.putStringArray("customNames",guidePlans[CUSTOM_PLAN]);if(guidedPlan==CUSTOM_PLAN)out.putStringArray("customNames",guidePlans[CUSTOM_PLAN]);
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int border) {
@@ -300,7 +301,7 @@ public class MainActivity extends Activity {
         compactRow(new String[]{"Свободная тренировка","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
     }
     private void showSport(String name){
-        if(name.equals("Бег")){showRunning();return;}
+        if(name.equals("Бег")){showRunning();return;}if(name.equals("Лыжи")){showSki();return;}
         page=3;begin();heading(name,"Тренируйся в своём темпе");ExerciseMedia.Item sportItem=ExerciseMedia.find(name);if(sportItem!=null){addMotion(sportItem,250);muscleText(sportItem);text("✓ "+sportItem.good,15,0xff9bf8c2,false);text("✕ "+sportItem.bad,15,0xffff8290,false);}
         String advice;
         switch(name){
@@ -536,7 +537,7 @@ public class MainActivity extends Activity {
     }
     private JSONArray history(){try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}}
     private boolean saveHistory(long duration){
-        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport())item.put("outdoor",outdoor.snapshot(duration));if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);item.put("exercise_log",guideLog);if(guidedPlan>=3){item.put("rounds",guidedSetsDone/guidePlans[guidedPlan].length);item.put("planned_rounds",circuitRounds);}}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++){JSONObject old=previous.optJSONObject(i);if(old!=null)next.put(old);}if(prefs.edit().putInt("workout_count",number).putString("history",next.toString()).commit())return true;}catch(Exception ignored){}Toast.makeText(this,"Не удалось сохранить тренировку. Повтори попытку.",Toast.LENGTH_LONG).show();return false;
+        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport()){JSONObject data=outdoor.snapshot(duration);if(sport.startsWith("Лыжи")&&skiCadence>0)data.put("manual_ski_cadence",skiCadence);item.put("outdoor",data);}if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);item.put("exercise_log",guideLog);if(guidedPlan>=3){item.put("rounds",guidedSetsDone/guidePlans[guidedPlan].length);item.put("planned_rounds",circuitRounds);}}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++){JSONObject old=previous.optJSONObject(i);if(old!=null)next.put(old);}if(prefs.edit().putInt("workout_count",number).putString("history",next.toString()).commit())return true;}catch(Exception ignored){}Toast.makeText(this,"Не удалось сохранить тренировку. Повтори попытку.",Toast.LENGTH_LONG).show();return false;
     }
     private void addLatestAchievement(){
         JSONObject j=history().optJSONObject(0);if(j!=null)addAchievement(j);
@@ -638,14 +639,14 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c){super.onDraw(c);float left=dp(30),right=getWidth()-dp(10),top=dp(12),bottom=getHeight()-dp(15);p.setTextSize(dp(10));p.setStrokeWidth(1);int min=40,max=200;for(Integer n:samples){min=Math.min(min,n);max=Math.max(max,n);}for(int i=0;i<=4;i++){float y=top+(bottom-top)*i/4;p.setColor(0xff444361);c.drawLine(left,y,right,y,p);p.setColor(MUTED);c.drawText(""+(max-(max-min)*i/4),0,y+dp(4),p);}if(samples.size()<2){p.setColor(MUTED);c.drawText("Ожидание данных датчика",left+dp(8),(top+bottom)/2,p);return;}Path path=new Path();for(int i=0;i<samples.size();i++){float x=left+(right-left)*i/(samples.size()-1),y=bottom-(bottom-top)*(samples.get(i)-min)/(max-min);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}p.setColor(BLUE);p.setStrokeWidth(dp(2));p.setStyle(Paint.Style.STROKE);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);}
     }
     private void showRunDashboard(){
-        page=3;begin();runDashboard=true;catalogToolbar(this::showSports);heading("БЕГ","Свободная тренировка • GPS");
+        page=3;begin();runDashboard=true;catalogToolbar(this::showSports);heading(skiFree()?"БЕГОВЫЕ ЛЫЖИ":"БЕГ","Свободная тренировка • GPS");if(skiFree()&&!session)compactRow(new String[]{"Классика","Конёк"},new Runnable[]{()->{sport="Лыжи • классика";skiCadence=0;showRunDashboard();},()->{sport="Лыжи • конёк";skiCadence=0;showRunDashboard();}});if(skiFree())text(sport,14,BLUE,true);
         timerState=text("",16,PURPLE,true);
         clock=text(formatTime(elapsed()),30,YELLOW,true);clock.setGravity(Gravity.CENTER);
         heart=text(monitor.pulseText(),22,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);
         compactRow(new String[]{started!=0?"● Идёт":session?"▶ Продолжить":"▶ Старт","Ⅱ Пауза","■ Финиш"},new Runnable[]{this::startFreeRun,this::pauseFreeRun,this::confirmRunFinish});
         addOutdoorPanel();
-        compactRow(new String[]{"Часы и пульсометр","МПК / форма"},new Runnable[]{this::showHeart,this::showFitness});button("Беговые программы и техника",PURPLE,this::showRunningPrograms);text("Свободный бег: фоновая запись при выключенном экране через уведомление Android. Не закрывай приложение принудительно. После уничтожения процесса требуется повторный старт.",12,MUTED,false);
-        if(session)button("Сбросить без сохранения",MUTED,()->new AlertDialog.Builder(this).setMessage("Сбросить беговую тренировку?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,x)->{started=0;accumulated=0;session=false;stopRunService();outdoor.reset();showRunDashboard();}).show());
+        compactRow(new String[]{"Часы и пульсометр","МПК / форма"},new Runnable[]{this::showHeart,this::showFitness});button(skiFree()?"Лыжные программы и техника":"Беговые программы и техника",PURPLE,skiFree()?this::showSkiPrograms:this::showRunningPrograms);text("Свободный бег и лыжи: фоновая запись при выключенном экране через службу Android. Не закрывай приложение принудительно. После уничтожения процесса требуется повторный старт.",12,MUTED,false);
+        if(session)button("Сбросить без сохранения",MUTED,()->new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,x)->{started=0;accumulated=0;session=false;stopRunService();outdoor.reset();skiCadence=0;showRunDashboard();}).show());
         updateClock();syncOutdoor();
     }
     private void openGpsSettings(){try{startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));}catch(Exception e){Toast.makeText(this,"Открой настройки геолокации телефона",Toast.LENGTH_SHORT).show();}}
@@ -655,7 +656,7 @@ public class MainActivity extends Activity {
     private void pauseFreeRun(){if(started==0)return;accumulated+=Math.max(0,SystemClock.elapsedRealtime()-started);started=0;stopRunService();outdoor.stop();vibrate(new long[]{0,90});showRunDashboard();}
     private void confirmRunFinish(){if(!session){Toast.makeText(this,"Тренировка ещё не началась",Toast.LENGTH_SHORT).show();return;}new AlertDialog.Builder(this).setMessage("Завершить тренировку и сохранить результат?").setNegativeButton("Продолжить",null).setPositiveButton("Сохранить",(d,x)->finishTraining()).show();}
     private void showTimer() {
-        if(runPlan>=0){showRunActive();return;}if(guidedPlan>=0){showGuide();return;}if(sport.equals("Бег")){showRunDashboard();return;}
+        if(runPlan>=0){showRunActive();return;}if(guidedPlan>=0){showGuide();return;}if(sport.equals("Бег")||skiFree()){showRunDashboard();return;}
         page=3; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text(sport,30,WHITE,true);
         ExerciseMedia.Item activeSport=ExerciseMedia.find(sport);if(activeSport!=null&&!isOutdoorSport()){addMotion(activeSport,220);muscleText(activeSport);}
         timerState=text("",16,PURPLE,true);
@@ -755,8 +756,12 @@ public class MainActivity extends Activity {
         addRestControls();button("На главную",MUTED,this::showHome);
     }
     private void showSki(){
-        page=3;begin();heading("БЕГОВЫЕ ЛЫЖИ","Классика • коньковый ход • выносливость");
-        if(runPlan>=0)button("Продолжить текущую программу",YELLOW,this::showRunActive);
+        if(session){if(sport.startsWith("Лыжи")){showTimer();return;}new AlertDialog.Builder(this).setMessage("Сначала заверши текущую тренировку: "+sport).setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}
+        sport="Лыжи • классика";started=0;accumulated=0;skiCadence=0;outdoor.reset();outdoorPermissionAsked=false;showRunDashboard();requestOutdoor();
+    }
+    private void showSkiPrograms(){
+        page=3;begin();catalogToolbar(this::showSki);heading("БЕГОВЫЕ ЛЫЖИ","Классика • коньковый ход • выносливость");
+        if(session)button("К карте и тренировке",YELLOW,this::showTimer);else button("К карте и свободному ходу",YELLOW,this::showSki);
         ExerciseMedia.Item ski=ExerciseMedia.find("Лыжи");addMotion(ski,270);muscleText(ski);
         text("Подготовка: подходящая зимняя одежда, исправные крепления, палки, знакомая трасса. Начинай с ровного участка и посильного темпа. Учитывай погоду и состояние снега.",16,WHITE,false);
         button("С НУЛЯ • первый выход на лыжню",YELLOW,this::showSkiBeginner);
@@ -808,13 +813,13 @@ public class MainActivity extends Activity {
     }
     private void startRun(int id){
         if(runPlan>=0){showRunActive();return;}if(session||guidedPlan>=0){Toast.makeText(this,"Сначала заверши активную тренировку",Toast.LENGTH_LONG).show();return;}
-        if(!canStartGps())return;outdoor.reset();outdoorPermissionAsked=true;runPlan=id;runPhase=0;runPaused=0;freeRestUntil=0;runPhaseEnd=SystemClock.elapsedRealtime()+runTimes[id][0]*1000L;
+        if(!canStartGps())return;outdoor.reset();skiCadence=0;outdoorPermissionAsked=true;runPlan=id;runPhase=0;runPaused=0;freeRestUntil=0;runPhaseEnd=SystemClock.elapsedRealtime()+runTimes[id][0]*1000L;
         sport=id>=3?runNames[id]:"Бег: "+runNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем разминку.");showRunActive();syncOutdoor();
     }
     private boolean runIsWork(){return runPhase>0&&runPhase<runTimes[runPlan].length-1&&runPhase%2==1;}
     private String runPhaseName(){if(skiPlan())return runPhase==0?"РАЗМИНКА • лёгкий ход":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • лёгкий ход":runIsWork()?(runPlan==4?"КОНЬКОВЫЙ ХОД":runPlan==3?"КЛАССИЧЕСКИЙ ХОД":"РАБОЧИЙ ОТРЕЗОК"):"ВОССТАНОВЛЕНИЕ • лёгкий ход";return runPhase==0?"РАЗМИНКА • шаг":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • шаг":runIsWork()?"ЛЁГКИЙ БЕГ":"ВОССТАНОВЛЕНИЕ • шаг";}
     private void showRunActive(){
-        if(runPlan<0){showRunning();return;}page=8;begin();runDashboard=!skiPlan();catalogToolbar(skiPlan()?this::showSki:this::showRunningPrograms);heading(runNames[runPlan],"Интервал "+(runPhase+1)+" / "+runTimes[runPlan].length);
+        if(runPlan<0){showRunning();return;}page=8;begin();runDashboard=true;catalogToolbar(skiPlan()?this::showSkiPrograms:this::showRunningPrograms);heading(runNames[runPlan],"Интервал "+(runPhase+1)+" / "+runTimes[runPlan].length);
         text(runPhaseName(),20,runIsWork()?YELLOW:BLUE,true);runRing=addRing(skiPlan()?"ЛЫЖНЫЙ ИНТЕРВАЛ":"БЕГОВОЙ ИНТЕРВАЛ");runClock=text("",1,MUTED,false);runClock.setVisibility(View.GONE);
         heart=text(monitor.pulseText(),23,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);
         button(runPaused>0?"Продолжить":"Пауза",PURPLE,()->{long now=SystemClock.elapsedRealtime();if(runPaused>0){if(!canStartGps())return;runPhaseEnd=now+runPaused;runPaused=0;started=now;requestOutdoor();}else{runPaused=Math.max(1,runPhaseEnd-now);if(started!=0)accumulated+=now-started;started=0;}syncOutdoor();showRunActive();});
@@ -872,16 +877,16 @@ public class MainActivity extends Activity {
     private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.startsWith("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions(this);}}
     private void syncOutdoor(){
-        if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();outdoor.setPreview(foreground&&runDashboard);if(active)outdoor.start(elapsed());else outdoor.stop();
-        if(active&&!backgroundRun())getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();outdoor.setSkiing(sport.startsWith("Лыжи"));outdoor.setPreview(foreground&&runDashboard);if(active)outdoor.start(elapsed());else outdoor.stop();
+        if(active&&!(backgroundRun()&&RunService.armed()))getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));String[] values=outdoorValues[0]!=null?outdoor.liveText(elapsed()).split("\\n"):new String[0];for(int i=0;i<Math.min(values.length,outdoorValues.length);i++){if(outdoorValues[i]!=null){int colon=values[i].indexOf(": ");outdoorValues[i].setText(colon>=0?values[i].substring(colon+2):values[i]);}}
-        if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());if(runSatellite!=null)runSatellite.setText(outdoor.satelliteText());if(runAltitude!=null)runAltitude.setText("Высота GPS: "+outdoor.altitudeText()+" • точность: "+outdoor.accuracyText());
+        if(sport.startsWith("Лыжи")){if(outdoorValues[1]!=null)outdoorValues[1].setText("—");if(outdoorValues[5]!=null)outdoorValues[5].setText(skiCadence>0?skiCadence+" • вручную":"—");}if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());if(runSatellite!=null)runSatellite.setText(outdoor.satelliteText());if(runAltitude!=null)runAltitude.setText("Высота GPS: "+outdoor.altitudeText()+" • точность: "+outdoor.accuracyText());
         if(outdoorMap!=null){outdoorMap.setRoute(outdoor.points());if(outdoor.points().isEmpty())outdoorMap.setPreview(outdoor.preview());}
     }
     private void addOutdoorPanel(){
         inPanel(BLUE,()->{
             if(runDashboard){text("КАРТА • МОЁ МЕСТОПОЛОЖЕНИЕ",17,WHITE,true);outdoorMap=new RouteView(this,streetsEnabled());outdoorMap.setBackground(shape(0xff101b31,BLUE));outdoorMap.setClipToOutline(true);content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(245)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);runSatellite=text(outdoor.satelliteText(),13,BLUE,false);}
-            String[] labels={"ДИСТАНЦИЯ","ШАГИ","СКОРОСТЬ","ТЕМП","СРЕДНИЙ ТЕМП","КАДЕНС"};
+            boolean skiing=sport.startsWith("Лыжи");String[] labels={"ДИСТАНЦИЯ",skiing?"ЦИКЛЫ":"ШАГИ","СКОРОСТЬ","ТЕМП","СРЕДНИЙ ТЕМП",skiing?"ЦИКЛЫ/МИН":"КАДЕНС"};
             for(int j=0;j<3;j++){LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));for(int k=0;k<2;k++){int i=j*2+k;LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setPadding(dp(9),dp(6),dp(5),dp(6));cell.setBackground(shape(0xff101b31,i%2==0?BLUE:PURPLE));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(cell,lp);
                 TextView label=new TextView(this);label.setText(labels[i]);label.setTextSize(11);label.setTextColor(MUTED);cell.addView(label);
                 TextView value=new TextView(this);value.setText("—");value.setTextSize(19);value.setTextColor(i==0?YELLOW:WHITE);value.setTypeface(Typeface.DEFAULT_BOLD);cell.addView(value);outdoorValues[i]=value;
@@ -890,10 +895,10 @@ public class MainActivity extends Activity {
             outdoorMap=new RouteView(this,streetsEnabled());outdoorMap.setBackground(shape(0xff101b31,BLUE));outdoorMap.setClipToOutline(true);content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(300)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);}
             if(runDashboard){runAltitude=text("Высота GPS: "+outdoor.altitudeText()+" • точность: "+outdoor.accuracyText(),14,WHITE,false);text("SpO₂: нет совместимого источника измерения",14,MUTED,false);text(prefs.contains("vo2_value")?"МПК: "+prefs.getString("vo2_value","—")+" мл/кг/мин • сохранённая оценка":"МПК: нет сохранённой оценки",14,MUTED,false);}
             outdoorStatus=text(outdoor.status(),12,MUTED,false);
-            if(session)button("Километры и время",BLUE,this::showLiveSplits);
+            if(skiing){button("Каденс лыж • ручной замер",BLUE,this::measureSkiCadence);text("Посчитай полные циклы одинакового хода за 30 секунд. Шагомер телефона не измеряет лыжные циклы. Ручной замер не является текущим показанием.",13,MUTED,false);}if(session)button("Километры и время",BLUE,this::showLiveSplits);
             if(runDashboard)button("Настройки GPS",BLUE,this::openGpsSettings);
             compactRow(new String[]{"Геолокация и шагомер",streetsEnabled()?"Карта: включена":"Карта: выключена"},new Runnable[]{()->outdoor.requestPermissions(this),()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
-            text("Карта улиц загружается через интернет. Маршрут сохраняется на телефоне. Свободный бег может записываться в фоне при активной службе Android. Интервалы и другие виды спорта при сворачивании приостанавливаются.",12,MUTED,false);
+            text("Карта улиц загружается через интернет. Маршрут сохраняется на телефоне. Свободный бег и лыжи могут записываться в фоне при активной службе Android. Интервалы и другие виды спорта при сворачивании приостанавливаются.",12,MUTED,false);
         });
     }
     private void toggleStreetMap(Runnable refresh){
@@ -901,7 +906,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Уличная карта OpenStreetMap").setMessage("Для загрузки карты нужен интернет. Сервер OpenStreetMap получает запросы участков карты и IP-адрес. Сам трек и история сохраняются на телефоне. Без интернета остаётся схема маршрута.").setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,x)->{prefs.edit().putBoolean("street_map_v12",true).apply();refresh.run();}).show();
     }
     private void addOutdoorSummary(JSONObject data){
-        text(OutdoorTracker.summary(data),19,YELLOW,true);
+        text(OutdoorTracker.summary(data),19,YELLOW,true);if(data.has("manual_ski_cadence"))text("Каденс лыж: "+data.optInt("manual_ski_cadence")+" циклов/мин • ручной замер",16,WHITE,false);
         JSONArray splits=data.optJSONArray("splits");if(splits!=null&&splits.length()>0){text("ВРЕМЯ ПО КИЛОМЕТРАМ",18,BLUE,true);long previous=0;for(int i=0;i<splits.length();i++){long end=splits.optLong(i,0);if(end<=previous)break;text((i+1)+" км • "+formatTime(end-previous)+" • всего "+formatTime(end),16,WHITE,true);previous=end;}text("Время рассчитано по GPS между точками маршрута, без времени на паузе. Значения приблизительные.",13,MUTED,false);}
         else text("Время по километрам ещё не записано для этой тренировки.",13,MUTED,false);
         RouteView v=new RouteView(this,streetsEnabled());content.addView(v,new LinearLayout.LayoutParams(-1,dp(340)));v.setRoute(OutdoorTracker.readPoints(data.optJSONArray("route")));mapControls(v);

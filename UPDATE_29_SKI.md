@@ -1,0 +1,1 @@
+Shared GPS dashboard for free skiing and running. Classic/skate selection, explicit start, same pace/speed/distance/laps/pulse/map/GNSS, manual ski cycle rate, foreground service for free skiing. Phone steps are not ski cycles. Background intervals still pause; physical device and sensor tests required.
