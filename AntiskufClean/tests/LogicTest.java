@@ -18,6 +18,8 @@ final class LogicTest {
   check(CoachData.target(15,new int[]{0,0},true)==6,"initial target");check(CoachData.target(15,new int[]{8,8},true)==9,"confirmed progression");check(CoachData.target(15,new int[]{8,8},false)==8,"no progression");check(CoachData.target(15,new int[]{12,12},true)==9,"cap");
   for(int i=0;i<12;i++)check(CoachData.lightWeek(i)==(i==3||i==7||i==11),"recovery week");
   check(CoachData.rank(0)==0&&CoachData.rank(5)==1&&CoachData.rank(15)==2&&CoachData.rank(30)==3&&CoachData.rank(60)==4,"ranks");
+  LapData laps=new LapData();laps.anchor(0,0);laps.update(800,240000);laps.update(1200,360000);check(laps.times.size()==1&&laps.times.get(0)==300000,"first km");laps.update(2200,660000);check(laps.times.size()==2&&laps.times.get(1)==600000,"second km");laps.anchor(2200,700000);laps.update(3200,1000000);check(laps.times.get(2)==940000,"resumed km");laps.reset();check(laps.times.isEmpty(),"lap reset");
+  check(BackupRules.accept("history","[]"),"backup history");check(BackupRules.accept("water_2026-12-23",250),"backup water");check(!BackupRules.accept("water_2026-12-23","250"),"wrong type");check(!BackupRules.accept("default_rest",0),"bad rest");check(!BackupRules.accept("home","content://photo"),"skip photo reference");check(BackupRules.accept("recovery_2026-12-23_symptom",false),"recovery");check(!BackupRules.accept("profile_sex",3),"bad profile");
   System.out.println("PASS: "+checks+" assertions");
  }
 }

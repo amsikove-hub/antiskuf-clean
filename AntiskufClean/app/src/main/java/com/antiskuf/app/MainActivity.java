@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     private PulseGraph graph;
     private static final int MAGENTA=0xffff4ddb;
     private static final String[] SPORTS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Фитнес","Бокс","Сноуборд","Восстановление"};
-    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43;
+    private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43, BACKUP_SAVE=44, BACKUP_LOAD=45;
     private Bitmap avatar;
     private OutdoorTracker outdoor;
     private TextView outdoorStats,outdoorStatus;
@@ -694,7 +694,7 @@ public class MainActivity extends Activity {
     private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.startsWith("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions();}}
     private void syncOutdoor(){
-        if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();if(active)outdoor.start();else outdoor.stop();
+        if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();if(active)outdoor.start(elapsed());else outdoor.stop();
         if(active)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));String[] values=outdoorValues[0]!=null?outdoor.liveText(elapsed()).split("\\n"):new String[0];for(int i=0;i<Math.min(values.length,outdoorValues.length);i++){if(outdoorValues[i]!=null){int colon=values[i].indexOf(": ");outdoorValues[i].setText(colon>=0?values[i].substring(colon+2):values[i]);}}
         if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());
@@ -710,6 +710,7 @@ public class MainActivity extends Activity {
             text("МОЙ МАРШРУТ",18,WHITE,true);
             outdoorMap=new RouteView(this,streetsEnabled());outdoorMap.setBackground(shape(0xff101b31,BLUE));outdoorMap.setClipToOutline(true);content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(300)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);
             outdoorStatus=text(outdoor.status(),12,MUTED,false);
+            button("Километры и время",BLUE,this::showLiveSplits);
             compactRow(new String[]{"Геолокация и шагомер",streetsEnabled()?"Карта: включена":"Карта: выключена"},new Runnable[]{()->outdoor.requestPermissions(),()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
             text("Карта улиц загружается через интернет. Маршрут сохраняется на телефоне. При сворачивании приложения тренировка приостанавливается.",12,MUTED,false);
         });
@@ -720,14 +721,79 @@ public class MainActivity extends Activity {
     }
     private void addOutdoorSummary(JSONObject data){
         text(OutdoorTracker.summary(data),19,YELLOW,true);
+        JSONArray splits=data.optJSONArray("splits");if(splits!=null&&splits.length()>0){text("ВРЕМЯ ПО КИЛОМЕТРАМ",18,BLUE,true);long previous=0;for(int i=0;i<splits.length();i++){long end=splits.optLong(i,0);if(end<=previous)break;text((i+1)+" км • "+formatTime(end-previous)+" • всего "+formatTime(end),16,WHITE,true);previous=end;}text("Время рассчитано по GPS между точками маршрута, без времени на паузе. Значения приблизительные.",13,MUTED,false);}
+        else text("Время по километрам ещё не записано для этой тренировки.",13,MUTED,false);
         RouteView v=new RouteView(this,streetsEnabled());content.addView(v,new LinearLayout.LayoutParams(-1,dp(340)));v.setRoute(OutdoorTracker.readPoints(data.optJSONArray("route")));mapControls(v);
     }
+    private void showLiveSplits(){page=3;begin();heading("КИЛОМЕТРЫ И ВРЕМЯ","Текущая тренировка • снимок показателей");JSONObject data=outdoor.snapshot(elapsed());addOutdoorSummary(data);button("Обновить показатели",BLUE,this::showLiveSplits);button("К тренировке",YELLOW,this::showTimer);}
     private void showSavedRoute(JSONObject item){
         page=3;begin();heading(item.optString("sport"),"Сохранённый маршрут");JSONObject data=item.optJSONObject("outdoor");if(data!=null)addOutdoorSummary(data);
         button("Включить или выключить карту улиц",BLUE,()->toggleStreetMap(()->showSavedRoute(item)));button("К дневнику",YELLOW,this::showHistory);
     }
+    private void showBackup(){
+        page=3;begin();heading("РЕЗЕРВНАЯ КОПИЯ","Перенос дневников и настроек на другой телефон");
+        text("Копия содержит тренировки, GPS-маршруты, питание, профиль, рекорды, самочувствие и настройки. Фотографии, встроенные в APK, уже находятся в приложении; выбранные вручную фотографии не копируются.",16,WHITE,false);
+        text("Файл не зашифрован. Храни его в защищённом месте и не передавай посторонним. Сохранение и выбор файла выполняются средствами Android.",15,YELLOW,true);
+        button("СОХРАНИТЬ РЕЗЕРВНУЮ КОПИЮ",YELLOW,()->{if(session){Toast.makeText(this,"Сначала заверши тренировку",Toast.LENGTH_SHORT).show();return;}Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"ANTISKUF-"+today()+".json");startActivityForResult(i,BACKUP_SAVE);});
+        button("Восстановить из копии",BLUE,()->{if(session){Toast.makeText(this,"Сначала заверши тренировку",Toast.LENGTH_SHORT).show();return;}Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,BACKUP_LOAD);});
+        button("Назад",MUTED,this::showSettings);
+    }
+    private void writeBackup(Uri uri){
+        try{JSONObject doc=new JSONObject(),data=new JSONObject();doc.put("format","ANTISKUF-backup");doc.put("version",1);doc.put("date",today());for(java.util.Map.Entry<String,?> row:prefs.getAll().entrySet()){Object v=row.getValue();if(BackupRules.accept(row.getKey(),v))data.put(row.getKey(),v);}doc.put("data",data);byte[] bytes=doc.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);if(bytes.length>32*1024*1024)throw new java.io.IOException("size");
+            try(java.io.OutputStream stream=getContentResolver().openOutputStream(uri,"wt")){if(stream==null)throw new java.io.IOException();stream.write(bytes);}
+            Toast.makeText(this,"Резервная копия сохранена",Toast.LENGTH_LONG).show();
+        }catch(Exception e){Toast.makeText(this,"Не удалось сохранить резервную копию",Toast.LENGTH_LONG).show();}
+    }
+    private void readBackup(Uri uri){
+        if(session)return;
+        try{java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();try(InputStream stream=getContentResolver().openInputStream(uri)){if(stream==null)throw new java.io.IOException();byte[] buffer=new byte[8192];int n;while((n=stream.read(buffer))!=-1){if(bytes.size()+n>32*1024*1024)throw new java.io.IOException("size");bytes.write(buffer,0,n);}}
+            JSONObject doc=new JSONObject(bytes.toString("UTF-8"));if(!"ANTISKUF-backup".equals(doc.optString("format"))||doc.optInt("version")!=1)throw new java.io.IOException();JSONObject data=doc.getJSONObject("data");if(data.length()==0||data.length()>30000)throw new java.io.IOException();
+            java.util.HashMap<String,Object> validated=new java.util.HashMap<>();java.util.Iterator<String> it=data.keys();while(it.hasNext()){String key=it.next();Object v=data.get(key);if(BackupRules.kind(key)==0)continue;if(!BackupRules.accept(key,v))throw new java.io.IOException("type");if(v instanceof String&&(key.equals("history")||key.equals("vo2_history")||key.startsWith("meals_"))){JSONArray arr=new JSONArray((String)v);if(arr.length()>10000)throw new java.io.IOException("array");for(int j=0;j<arr.length();j++)if(arr.optJSONObject(j)==null)throw new java.io.IOException("entry");}validated.put(key,v);}
+            if(validated.isEmpty())throw new java.io.IOException();
+            new AlertDialog.Builder(this).setTitle("Восстановить данные?").setMessage("Будут заменены текущие дневники и поддерживаемые настройки данными из копии от "+doc.optString("date","неизвестной даты")+". Лучше сначала сохрани текущую копию.").setNegativeButton("Отмена",null).setPositiveButton("Восстановить",(d,x)->{
+                if(session)return;SharedPreferences.Editor ed=prefs.edit();for(String key:prefs.getAll().keySet())if(BackupRules.kind(key)!=0)ed.remove(key);
+                for(java.util.Map.Entry<String,Object> row:validated.entrySet()){String key=row.getKey();Object v=row.getValue();switch(BackupRules.kind(key)){case 1:ed.putString(key,(String)v);break;case 2:ed.putInt(key,((Number)v).intValue());break;case 3:ed.putBoolean(key,(Boolean)v);break;case 4:ed.putLong(key,((Number)v).longValue());break;}}
+                if(ed.commit()){Toast.makeText(this,"Данные восстановлены",Toast.LENGTH_LONG).show();showHome();}else Toast.makeText(this,"Не удалось восстановить данные",Toast.LENGTH_LONG).show();
+            }).show();
+        }catch(Exception e){Toast.makeText(this,"Копия повреждена или не поддерживается",Toast.LENGTH_LONG).show();}
+    }
+    private final String[] weekMeals={"Завтрак","Обед","Ужин","Перекус"};
+    private NutritionData.Recipe weekRecipe(int day,int meal){ArrayList<NutritionData.Recipe> recipes=new ArrayList<>();for(NutritionData.Recipe r:NutritionData.RECIPES)if(r.category.equals(weekMeals[meal]))recipes.add(r);return recipes.get(Math.floorMod(day+meal+prefs.getInt("menu_variant",0),recipes.size()));}
+    private double weekFactor(NutritionData.Recipe r,int meal){int goal=prefs.getInt("profile_kcal",0);if(goal<=0)return 1;return Math.max(.35,Math.min(2.5,goal*new double[]{.27,.33,.28,.12}[meal]/Math.max(1,r.totals()[0])));}
+    private void showWeekMenu(int chosen){
+        page=3;begin();heading("МЕНЮ НА НЕДЕЛЮ","Рецепты и расчёт размера порций");
+        final int day=Math.max(0,Math.min(6,chosen));String[] names={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
+        compactRow(new String[]{"‹ День",names[day],"День ›"},new Runnable[]{()->showWeekMenu(day-1),()->showWeekMenu(day),()->showWeekMenu(day+1)});
+        text("День "+(day+1)+" • "+names[day],24,YELLOW,true);
+        if(prefs.getInt("profile_kcal",0)<=0){text("Пока показаны стандартные порции. Для расчёта по твоей цели заполни профиль.",15,MUTED,false);button("Настроить питание",BLUE,this::showNutritionProfile);}
+        double[] total=new double[4];
+        for(int i=0;i<4;i++){final int meal=i;NutritionData.Recipe r=weekRecipe(day,i);double factor=weekFactor(r,i);double[] vals=NutritionData.scale(r.totals(),factor);for(int k=0;k<4;k++)total[k]+=vals[k];inPanel(PURPLE,()->{text(weekMeals[meal]+" • "+r.name,20,WHITE,true);recipeArt(r.art,140,false);text(Math.round(r.weight()*factor)+" г ингредиентов • "+macroLine(vals),16,YELLOW,true);for(int k=0;k<r.ids.length;k++)text(NutritionData.FOODS[r.ids[k]].name+" — "+Math.round(r.grams[k]*factor)+" г",14,WHITE,false);button("Рецепт",BLUE,()->showRecipe(r));button("Добавить порцию в сегодняшний дневник",YELLOW,()->addMeal(r.name,r.category,r.weight()*factor,vals));});}
+        text("Итого за день: "+macroLine(total),20,YELLOW,true);text("Пример меню, не лечебная диета. Значения КБЖУ ориентировочные.",14,MUTED,false);
+        button("СПИСОК ПРОДУКТОВ НА 7 ДНЕЙ",YELLOW,this::showShopping);button("Другой вариант недели",PURPLE,()->{prefs.edit().putInt("menu_variant",prefs.getInt("menu_variant",0)+1).apply();showWeekMenu(day);});button("К питанию",BLUE,this::showNutrition);
+    }
+    private void showShopping(){
+        page=3;begin();heading("СПИСОК ПРОДУКТОВ","Ингредиенты на семь дней для выбранного меню");
+        double[] grams=new double[NutritionData.FOODS.length];for(int d=0;d<7;d++)for(int meal=0;meal<4;meal++){NutritionData.Recipe r=weekRecipe(d,meal);double factor=weekFactor(r,meal);for(int i=0;i<r.ids.length;i++)grams[r.ids[i]]+=r.grams[i]*factor;}
+        StringBuilder share=new StringBuilder("АНТИСКУФ • продукты на 7 дней\n");
+        String prefix="shopping_"+today()+"_"+prefs.getInt("menu_variant",0)+"_"+prefs.getInt("profile_kcal",0)+"_";
+        for(int i=0;i<grams.length;i++){if(grams[i]<=0)continue;final String key=prefix+i;String line=NutritionData.FOODS[i].name+" — "+Math.round(grams[i])+" г";android.widget.CheckBox cb=new android.widget.CheckBox(this);cb.setText(line);cb.setTextColor(WHITE);cb.setTextSize(16);cb.setChecked(prefs.getBoolean(key,false));content.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(key,checked).apply());share.append(line).append('\n');}
+        text("Вес указан по состоянию продукта в рецепте: сухой, сырой или готовый. Для покупки сырого мяса и круп учитывай изменение веса при приготовлении.",14,MUTED,false);
+        button("Поделиться списком",BLUE,()->{Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(Intent.EXTRA_TEXT,share.toString());startActivity(Intent.createChooser(send,"Список продуктов"));});button("К меню",YELLOW,()->showWeekMenu(0));
+    }
+    private void showWaterWeight(){
+        page=3;begin();heading("ВОДА И ВЕС","Ручные записи • "+today());String wk="water_"+today(),kg="weight_"+today();
+        text("Выпито воды: "+prefs.getInt(wk,0)+" мл",25,YELLOW,true);
+        compactRow(new String[]{"+ 150 мл","+ 250 мл","+ 500 мл"},new Runnable[]{()->changeWater(150),()->changeWater(250),()->changeWater(500)});
+        button("Исправить количество воды",BLUE,()->{EditText v=new EditText(this);v.setInputType(InputType.TYPE_CLASS_NUMBER);v.setText(""+prefs.getInt(wk,0));new AlertDialog.Builder(this).setTitle("Вода за сегодня, мл").setView(v).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,x)->{try{int n=Integer.parseInt(v.getText().toString());if(n<0||n>30000)throw new Exception();prefs.edit().putInt(wk,n).apply();showWaterWeight();}catch(Exception e){Toast.makeText(this,"Проверь число",Toast.LENGTH_SHORT).show();}}).show();});
+        text("Не нужно пить ради выполнения условной нормы. Учитывай жажду, нагрузку и медицинские ограничения.",14,MUTED,false);
+        EditText weight=fitnessField("Вес, кг");weight.setText(prefs.getString(kg,""));button("Записать вес",YELLOW,()->{try{double n=fitNumber(weight);if(!Double.isFinite(n)||n<20||n>400)throw new Exception();prefs.edit().putString(kg,Double.toString(n)).apply();showWaterWeight();}catch(Exception e){Toast.makeText(this,"Проверь значение веса",Toast.LENGTH_SHORT).show();}});
+        text("Последние 14 дней",20,BLUE,true);for(int i=0;i<14;i++){String day=java.time.LocalDate.now().minusDays(i).toString();if(prefs.contains("water_"+day)||prefs.contains("weight_"+day))text(day+" • вода: "+(prefs.contains("water_"+day)?prefs.getInt("water_"+day,0)+" мл":"—")+" • вес: "+(prefs.contains("weight_"+day)?prefs.getString("weight_"+day,"").replace('.',',')+" кг":"—"),16,WHITE,false);}
+        button("К питанию",YELLOW,this::showNutrition);
+    }
+    private void changeWater(int amount){String k="water_"+today();prefs.edit().putInt(k,Math.min(30000,prefs.getInt(k,0)+amount)).apply();showWaterWeight();}
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
+        button("Резервное копирование",YELLOW,this::showBackup);
         button("Звук кнопок: "+(prefs.getBoolean("sound",true)?"ВКЛ":"ВЫКЛ"),BLUE,() -> {prefs.edit().putBoolean("sound",!prefs.getBoolean("sound",true)).apply(); showSettings();});
         button("Вибрация кнопок: "+(prefs.getBoolean("vibration",true)?"ВКЛ":"ВЫКЛ"),PURPLE,() -> {prefs.edit().putBoolean("vibration",!prefs.getBoolean("vibration",true)).apply(); showSettings();});
         button("Вибрация событий: "+(prefs.getBoolean("event_vibration",true)?"ВКЛ":"ВЫКЛ"),PURPLE,() -> {prefs.edit().putBoolean("event_vibration",!prefs.getBoolean("event_vibration",true)).apply(); showSettings();});
@@ -756,6 +822,8 @@ public class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         if(request==PICK_PACK){importPack(data.getData());return;}
+        if(request==BACKUP_SAVE){writeBackup(data.getData());return;}
+        if(request==BACKUP_LOAD){readBackup(data.getData());return;}
         if(request!=PICK_HOME && request!=PICK_TRAINING)return;
         Uri uri=data.getData();
         try {
@@ -971,6 +1039,7 @@ public class MainActivity extends Activity {
             button(goal>0?"Изменить дневную цель":"Указать дневную норму калорий",MUTED,this::setNutritionGoal);
         });
         button("МОЙ ПРОФИЛЬ • рассчитать КБЖУ",YELLOW,this::showNutritionProfile);
+        button("Меню на неделю и список покупок",PURPLE,()->showWeekMenu(0));button("Дневник воды и веса",BLUE,this::showWaterWeight);
         if(prefs.getInt("profile_kcal",0)>0)button("Меню под мою цель",PURPLE,this::showPersonalMenu);
         button("🍳  РЕЦЕПТЫ • ЧТО ПРИГОТОВИТЬ",YELLOW,()->showRecipes("Все"));
         button("＋  Продукты • рассчитать порцию",BLUE,this::showFoodCatalog);
@@ -983,7 +1052,7 @@ public class MainActivity extends Activity {
     }
     private void removeMeal(int index){
         String day=today();JSONArray old=meals(day);JSONObject item=old.optJSONObject(index);if(item==null)return;JSONArray n=item.optJSONArray("n");JSONArray next=new JSONArray();for(int i=0;i<old.length();i++)if(i!=index)next.put(old.opt(i));SharedPreferences.Editor ed=prefs.edit().putString("meals_"+day,next.toString());
-        for(int k=0;k<4;k++){String key="nut_"+NUT_KEYS[k]+"_"+day;double value=Double.parseDouble(prefs.getString(key,"0"));ed.putString(key,Double.toString(Math.max(0,value-(n==null?0:n.optDouble(k,0)))));}ed.apply();showNutrition();
+        for(int k=0;k<4;k++){String key="nut_"+NUT_KEYS[k]+"_"+day;double value=WorkoutLogic.numberOr(prefs.getString(key,"0"),0);ed.putString(key,Double.toString(Math.max(0,value-(n==null?0:n.optDouble(k,0)))));}if(ed.commit())showNutrition();else Toast.makeText(this,"Не удалось удалить запись",Toast.LENGTH_SHORT).show();
     }
     private void setNutritionGoal(){
         EditText field=new EditText(this);field.setInputType(InputType.TYPE_CLASS_NUMBER);field.setHint("0 — без цели");field.setText(""+prefs.getInt("nutrition_goal",0));
