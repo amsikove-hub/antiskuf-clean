@@ -95,20 +95,21 @@ final class ExerciseMedia {
  private Movie movie;private FrameTiming timing;private long last;private double elapsed;private boolean playing=true,slow=false,smooth=false,canSmooth=false,sourceFrames=false,loading=false,loaded=false;
  private int generation;private java.util.concurrent.Future<?> pending;
  private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;}
- Player(Context c,String id){super(c);this.id=id;canSmooth=exists("smooth/"+id+"/timing.txt");sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Анимация упражнения");}
+ Player(Context c,String id){super(c);this.id=id;canSmooth=exists("verified_motion/"+id+"/timing.txt")&&exists("verified_motion/"+id+"/0.jpg");sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Анимация упражнения");}
  private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
  boolean hasSmooth(){return canSmooth;}
  boolean hasFrames(){return sourceFrames;}
  private Clip decode(boolean preferSmooth){
-  Clip clip=new Clip();clip.smooth=preferSmooth;String folder=(preferSmooth?"smooth/":"frames/")+id+"/";
+  Clip clip=new Clip();clip.smooth=preferSmooth;String folder=(preferSmooth?"verified_motion/":"frames/")+id+"/";
   // Bound memory use for dense source sequences while preserving the original files.
   int count=0;
   while(count<96 && exists(folder+count+".jpg"))count++;
   int sample=1;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
-  try(InputStream in=LegacyMedia.open(getContext(),folder+"0.jpg")){BitmapFactory.decodeStream(in,null,bounds);while(Math.max(bounds.outWidth,bounds.outHeight)/sample>960||(long)bounds.outWidth*bounds.outHeight*count*2/(sample*(long)sample)>48L*1024*1024)sample*=2;}catch(Exception ignored){}
-  for(int i=0;i<count;i++){if(Thread.currentThread().isInterrupted())return null;try(InputStream in=LegacyMedia.open(getContext(),folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.RGB_565;opt.inSampleSize=sample;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;clip.frames.add(b);}catch(Exception ex){break;}}
+  try(InputStream in=LegacyMedia.open(getContext(),folder+"0.jpg")){BitmapFactory.decodeStream(in,null,bounds);while(Math.max(bounds.outWidth,bounds.outHeight)/sample>960||(long)bounds.outWidth*bounds.outHeight*count*4/(sample*(long)sample)>48L*1024*1024)sample*=2;}catch(Exception ignored){}
+  for(int i=0;i<count;i++){if(Thread.currentThread().isInterrupted())return null;try(InputStream in=LegacyMedia.open(getContext(),folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.ARGB_8888;opt.inSampleSize=sample;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;if(!clip.frames.isEmpty()&&(b.getWidth()!=clip.frames.get(0).getWidth()||b.getHeight()!=clip.frames.get(0).getHeight())){b.recycle();break;}clip.frames.add(b);}catch(Exception ex){break;}}
+  if(preferSmooth&&clip.frames.size()!=count){for(Bitmap b:clip.frames)b.recycle();return decode(false);}
   if(!clip.frames.isEmpty()){
-   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),preferSmooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth)return decode(false);clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
+   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),preferSmooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth){for(Bitmap b:clip.frames)b.recycle();return decode(false);}clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
   }else if(preferSmooth)return decode(false);
   else{try(InputStream in=LegacyMedia.open(getContext(),"motion/"+id+".gif")){clip.movie=Movie.decodeStream(in);}catch(Exception ignored){}}
   return clip;
