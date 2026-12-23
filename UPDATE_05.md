@@ -1,0 +1,2 @@
+# ANTISKUF 0.5
+Local ZIP import for cover, portrait and nine splash frames. Six animated schematic exercise demonstrations with portrait, pause and slow controls. Manual nutrition totals and daily habit checklist. Personal imagery not committed to public repo. GPS, photorealistic exercise clips, watch-specific integrations, durable signing and background tracking remain pending. Test on phone.
