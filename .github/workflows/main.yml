@@ -1,9 +1,8 @@
-
 name: ANTISKUF APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, update-03-haptics]
 
 jobs:
   build:
@@ -17,7 +16,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: unzip -o ANTISKUF_START.zip
       - run: gradle -p AntiskufClean :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
