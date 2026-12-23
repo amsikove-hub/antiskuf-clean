@@ -225,27 +225,26 @@ public class MainActivity extends Activity {
         TextView title=heroLabel("♛ АНТИСКУФ",21,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
         TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(header,settings,dp(48),dp(48),Gravity.RIGHT,0,0,0,0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
         Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");
-        if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
+        if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(false);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);int screenDp=(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density);content.addView(artwork,new LinearLayout.LayoutParams(-1,dp(Math.max(150,Math.min(300,screenDp-455)))));}
         button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
-        String[] titles={"Тренировки","Мой план","Прогресс","Здоровье","Питание","Активности","Достижения","Техника","Помощник"};
+        String[] titles={"Тренировки","Мой план","Прогресс","Здоровье","Питание","Активности","Достижения","Техника","ИИ-тренер"};
         String[] subtitles={"Готовые комплексы","Календарь","Дневник","Пульс и сон","КБЖУ и меню","Бег, лыжи, вело","Рекорды и звания","Анимации","Советы и план"};
         String[] icons={"weights","calendar","chart","heart","food","run","trophy","play","coach"};
         int[] accents={PURPLE,MAGENTA,BLUE,0xffff6da9,0xff55d6e8,BLUE,YELLOW,MAGENTA,PURPLE};
         Runnable[] actions={this::showGuidePlans,this::showPlan,this::showHistory,this::showHealthHub,this::showNutrition,this::showSports,this::showRecords,()->showExerciseCategory("Анимации"),this::showAssistant};
         for(int r=0;r<3;r++){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));for(int c=0;c<3;c++){int i=r*3+c;homeTile(row,titles[i],subtitles[i],icons[i],accents[i],actions[i]);}}
-        inPanel(BLUE,()->{text("СЕГОДНЯ • "+done()+" из 5 действий",16,YELLOW,true);heart=text(monitor.pulseText(),18,BLUE,true);heartStatus=text(monitor.status(),13,MUTED,false);button("Открыть план дня",BLUE,this::showPlan);});
-        compactRow(new String[]{"Таймер отдыха","Привычки","Мотивация"},new Runnable[]{this::showRestPage,this::showHabits,this::showMotivation});
-        button("Фирменная брошюра • АНТИСКУФ",PURPLE,this::showApprovedPoster);
+        compactRow(new String[]{"Сегодня • "+done()+"/5","Ещё разделы"},new Runnable[]{this::showPlan,this::showHomeExtras});
         navBar(0);
     }
+    private void showHomeExtras(){page=3;begin();catalogToolbar(this::showHome);heading("ЕЩЁ РАЗДЕЛЫ","Все прежние возможности АНТИСКУФА");inPanel(BLUE,()->{text("СЕГОДНЯ • "+done()+" из 5 действий",16,YELLOW,true);heart=text(monitor.pulseText(),18,BLUE,true);heartStatus=text(monitor.status(),13,MUTED,false);button("Открыть план дня",BLUE,this::showPlan);});compactRow(new String[]{"Таймер отдыха","Привычки","Мотивация"},new Runnable[]{this::showRestPage,this::showHabits,this::showMotivation});button("Фирменная брошюра • АНТИСКУФ",PURPLE,this::showApprovedPoster);navBar(0);}
     private void homeTile(LinearLayout row,String title,String subtitle,String icon,int accent,Runnable action){
-        LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(3),dp(8),dp(3),dp(7));cell.setMinimumHeight(dp(110));
+        LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(3),dp(3),dp(3),dp(3));cell.setMinimumHeight(dp(72));
         int tint=Color.rgb(13+Color.red(accent)/12,15+Color.green(accent)/12,32+Color.blue(accent)/10);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{tint,0xff0b1022});bg.setCornerRadius(dp(13));bg.setStroke(dp(2),accent);cell.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30ffffff),bg,null));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(116),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(cell,lp);
-        cell.addView(new HomeGlyph(icon,accent),new LinearLayout.LayoutParams(dp(36),dp(36)));
-        TextView t=heroLabel(title,14,WHITE,false);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(-1,dp(23));tl.topMargin=dp(4);cell.addView(t,tl);
-        TextView sub=new TextView(this);sub.setText(subtitle);sub.setTextColor(0xffddd9ef);sub.setTextSize(11);sub.setGravity(Gravity.CENTER);sub.setMaxLines(2);sub.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(sub,new LinearLayout.LayoutParams(-1,dp(32)));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(78),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(cell,lp);
+        cell.addView(new HomeGlyph(icon,accent),new LinearLayout.LayoutParams(dp(25),dp(25)));
+        TextView t=heroLabel(title,14,WHITE,false);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(-1,dp(19));tl.topMargin=dp(1);cell.addView(t,tl);
+        TextView sub=new TextView(this);sub.setText(subtitle);sub.setTextColor(0xffddd9ef);sub.setTextSize(11);sub.setGravity(Gravity.CENTER);sub.setMaxLines(2);sub.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(sub,new LinearLayout.LayoutParams(-1,dp(24)));
         cell.setContentDescription(title+". "+subtitle);cell.setFocusable(true);cell.setClickable(true);cell.setOnClickListener(v->action.run());
     }
     private class HomeGlyph extends View{
@@ -364,11 +363,28 @@ public class MainActivity extends Activity {
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         if(!question.trim().isEmpty())addAssistantAnswer(question);
+        button("РАЗБОР БЕГА И ЛЫЖ",YELLOW,this::showOutdoorCoach);
         text("БЫСТРЫЕ ВОПРОСЫ",18,BLUE,true);
         compactRow(new String[]{"Что сегодня?","Как отдыхать?"},new Runnable[]{()->showAssistantQuestion("Что сегодня тренировать?"),()->showAssistantQuestion("Сколько отдыхать?")});
         compactRow(new String[]{"Мой прогресс","Как начать?"},new Runnable[]{()->showAssistantQuestion("Мой прогресс"),()->showAssistantQuestion("Как начать тренировки?")});
         compactRow(new String[]{"Техника","Питание"},new Runnable[]{()->showAssistantQuestion("Техника упражнений"),()->showAssistantQuestion("Питание")});
         button("Персональный план",YELLOW,this::showCoach);button("Мой комплекс",BLUE,this::showCustomCircuit);button("Самочувствие",BLUE,this::showRecovery);button("На главную",MUTED,this::showHome);
+    }
+    private void showOutdoorCoach(){showOutdoorCoach(false);}
+    private void showOutdoorCoach(boolean ski){
+        page=3;begin();catalogToolbar(this::showAssistant);heading("ТРЕНЕР • "+(ski?"ЛЫЖИ":"БЕГ"),"Анализ реальных записей • без интернета");
+        compactRow(new String[]{"Бег","Лыжи"},new Runnable[]{()->showOutdoorCoach(false),()->showOutdoorCoach(true)});
+        JSONArray h=history();long now=System.currentTimeMillis(),week=7L*86400000L,ms=0,previousMs=0;double meters=0,previousMeters=0;int count=0,previousCount=0;JSONObject latest=null;
+        for(int i=0;i<h.length();i++){JSONObject j=h.optJSONObject(i);if(j==null||!j.optString("sport").startsWith(ski?"Лыжи":"Бег"))continue;long age=now-j.optLong("date",0);if(age<0)continue;if(latest==null)latest=j;JSONObject data=j.optJSONObject("outdoor");double m=data!=null&&data.optBoolean("gps")?Math.max(0,data.optDouble("meters",0)):0;if(!Double.isFinite(m))m=0;long duration=Math.max(0,j.optLong("duration",0));if(age<week){count++;ms+=duration;meters+=m;}else if(age<2*week){previousCount++;previousMs+=duration;previousMeters+=m;}}
+        text("ПОСЛЕДНИЕ 7 ДНЕЙ",18,BLUE,true);text(count+" занятий • "+formatTime(ms),22,YELLOW,true);text(String.format(Locale.ROOT,"GPS-дистанция: %.2f км",meters/1000),17,WHITE,false);
+        text("Предыдущие 7 дней: "+previousCount+" занятий • "+formatTime(previousMs),15,MUTED,false);text(String.format(Locale.ROOT,"GPS-дистанция: %.2f км",previousMeters/1000),15,MUTED,false);
+        if(latest!=null){JSONObject data=latest.optJSONObject("outdoor");int avg=latest.optInt("avg",0),max=latest.optInt("max",0);text("ПОСЛЕДНЯЯ ТРЕНИРОВКА",18,BLUE,true);text(latest.optString("sport")+" • "+formatTime(latest.optLong("duration")),17,WHITE,false);if(data!=null&&data.optBoolean("gps"))text(OutdoorTracker.summary(data),16,WHITE,false);if(avg>0)text("Пульс: средний "+avg+" • макс. "+max+" уд/мин",16,WHITE,false);else text("Пульс: нет данных датчика",14,MUTED,false);if(ski&&data!=null&&data.optInt("manual_ski_cadence")>0)text("Каденс: "+data.optInt("manual_ski_cadence")+" циклов/мин • ручной замер",15,WHITE,false);}
+        int recovery=recoveryState();text("СЛЕДУЮЩЕЕ ЗАНЯТИЕ",18,BLUE,true);
+        if(recovery==2){text("Отложи тренировку и оцени самочувствие.",17,0xffff8290,true);button("Самочувствие",YELLOW,this::showRecovery);}
+        else if(recovery<0){text("Сначала отметь самочувствие. Без этих данных нельзя подобрать нагрузку.",16,WHITE,false);button("Отметить самочувствие",YELLOW,this::showRecovery);}
+        else {boolean easy=recovery==1||(latest!=null&&latest.optInt("effort")==3)||(previousMs>0&&ms>previousMs*1.25);text(easy?"Не увеличивай нагрузку. Выбери короткое спокойное занятие или отдых.":count==0?"Начни с лёгкого занятия и оцени самочувствие после него.":"Сохраняй комфортный темп. Не увеличивай длительность и интенсивность одновременно.",16,WHITE,false);button(ski?"Лыжи • свободный ход":"Бег • свободная тренировка",YELLOW,ski?this::showSki:this::showRunning);button("Подготовка ног и корпуса",BLUE,()->prepareGuide(13));}
+        button("История тренировок",BLUE,this::showHistory);button("К помощнику",PURPLE,this::showAssistant);
+        text("Советы основаны на сохранённых записях, а не на медицинской оценке. Отсутствующие показания не подменяются расчётными.",13,MUTED,false);
     }
     private ExerciseMedia.Item assistantExercise(String q){
         String normalized=AssistantLogic.normalize(q);ExerciseMedia.Item best=null;int length=0;
