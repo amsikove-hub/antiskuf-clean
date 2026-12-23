@@ -1,0 +1,1 @@
+Native 3x3 home tiles with working destinations, scalable Russian labels and vector icons. Original approved_hero asset and family image unchanged. No marketing mockup or substituted child. All prior functionality accessible. No claims of cloud AI or unsupported features.

@@ -209,26 +209,53 @@ public class MainActivity extends Activity {
         page=0;begin();
         FrameLayout header=new FrameLayout(this);content.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
         TextView menu=heroLabel("☰",24,WHITE,false);heroPlace(header,menu,dp(48),dp(48),Gravity.LEFT,0,0,0,0);menu.setContentDescription("Тренировки");menu.setOnClickListener(v->showSports());
-        TextView title=heroLabel("СПОРТ • ЗДОРОВЬЕ • 40+",15,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
+        TextView title=heroLabel("♛ АНТИСКУФ",21,YELLOW,true);heroPlace(header,title,-1,dp(48),Gravity.CENTER,dp(48),0,dp(48),0);
         TextView settings=heroLabel("⚙",24,WHITE,false);heroPlace(header,settings,dp(48),dp(48),Gravity.RIGHT,0,0,0,0);settings.setContentDescription("Настройки");settings.setOnClickListener(v->showSettings());
         Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");
         if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
-        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
-        compactRow(new String[]{"План дня","МПК / форма","Часы и датчики"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
-        compactRow(new String[]{"Таймер отдыха","Привычки","Мой профиль"},new Runnable[]{this::showRestPage,this::showHabits,this::showNutritionProfile});
-        inPanel(MAGENTA,()->{
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
-            final int count=done();View ring=new View(this){final Paint p=new Paint(3);@Override protected void onDraw(Canvas c){float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y)-dp(7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(6));p.setColor(0xff283950);c.drawCircle(x,y,r,p);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xff16de8b);c.drawArc(x-r,y-r,x+r,y+r,-90,count*72,false,p);p.setStyle(Paint.Style.FILL);p.setColor(WHITE);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));c.drawText((count*20)+"%",x,y+dp(6),p);}};
-            ring.setContentDescription("План дня выполнен на "+(count*20)+" процентов");row.addView(ring,new LinearLayout.LayoutParams(dp(79),dp(79)));
-            LinearLayout stats=new LinearLayout(this);stats.setOrientation(LinearLayout.VERTICAL);row.addView(stats,new LinearLayout.LayoutParams(0,-2,1));LinearLayout old=content;content=stats;text("ПЛАН НА СЕГОДНЯ",16,WHITE,true);text(count+" из 5 действий",19,YELLOW,true);heart=text(monitor.pulseText(),17,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);content=old;row.setOnClickListener(v->showPlan());
-        });
-        text("ТЕХНИКА • ТВОИ УПРАЖНЕНИЯ",16,BLUE,true);
-        homeTechnique("Подтягивания","pull","Турник",BLUE);
-        homeTechnique("Отжимания","push","Отжимания",MAGENTA);
-        homeTechnique("Приседания","squat","Ноги",BLUE);
-        compactRow(new String[]{"Все упражнения","Мои достижения"},new Runnable[]{this::showExercises,this::showHistory});
+        button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ТРЕНИРОВКУ":"▶ НАЧАТЬ ТРЕНИРОВКУ",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
+        String[] titles={"Тренировки","Мой план","Прогресс","Здоровье","Питание","Активности","Достижения","Техника","Тренер"};
+        String[] subtitles={"Готовые комплексы","Календарь","Дневник","Пульс и сон","КБЖУ и меню","Бег, лыжи, вело","Рекорды и звания","Анимации","Подбор нагрузки"};
+        String[] icons={"weights","calendar","chart","heart","food","run","trophy","play","coach"};
+        int[] accents={PURPLE,MAGENTA,BLUE,0xffff6da9,0xff55d6e8,BLUE,YELLOW,MAGENTA,PURPLE};
+        Runnable[] actions={this::showGuidePlans,this::showPlan,this::showHistory,this::showHealthHub,this::showNutrition,this::showSports,this::showRecords,()->showExerciseCategory("Анимации"),this::showCoach};
+        for(int r=0;r<3;r++){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));for(int c=0;c<3;c++){int i=r*3+c;homeTile(row,titles[i],subtitles[i],icons[i],accents[i],actions[i]);}}
+        inPanel(BLUE,()->{text("СЕГОДНЯ • "+done()+" из 5 действий",16,YELLOW,true);heart=text(monitor.pulseText(),18,BLUE,true);heartStatus=text(monitor.status(),13,MUTED,false);button("Открыть план дня",BLUE,this::showPlan);});
+        compactRow(new String[]{"Таймер отдыха","Привычки","Мотивация"},new Runnable[]{this::showRestPage,this::showHabits,this::showMotivation});
         button("Фирменная брошюра • АНТИСКУФ",PURPLE,this::showApprovedPoster);
         navBar(0);
+    }
+    private void homeTile(LinearLayout row,String title,String subtitle,String icon,int accent,Runnable action){
+        LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(3),dp(8),dp(3),dp(7));cell.setMinimumHeight(dp(110));
+        int tint=Color.rgb(13+Color.red(accent)/12,15+Color.green(accent)/12,32+Color.blue(accent)/10);
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{tint,0xff0b1022});bg.setCornerRadius(dp(13));bg.setStroke(dp(1.5f),accent);cell.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30ffffff),bg,null));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(116),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(cell,lp);
+        cell.addView(new HomeGlyph(icon,accent),new LinearLayout.LayoutParams(dp(36),dp(36)));
+        TextView t=heroLabel(title,14,WHITE,false);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(-1,dp(23));tl.topMargin=dp(4);cell.addView(t,tl);
+        TextView sub=new TextView(this);sub.setText(subtitle);sub.setTextColor(0xffddd9ef);sub.setTextSize(11);sub.setGravity(Gravity.CENTER);sub.setMaxLines(2);sub.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(sub,new LinearLayout.LayoutParams(-1,dp(32)));
+        cell.setContentDescription(title+". "+subtitle);cell.setFocusable(true);cell.setClickable(true);cell.setOnClickListener(v->action.run());
+    }
+    private class HomeGlyph extends View{
+        final String glyph;final Paint p=new Paint(3);
+        HomeGlyph(String g,int color){super(MainActivity.this);glyph=g;p.setColor(color);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        void line(Canvas c,float a,float b,float x,float y){c.drawLine(a,b,x,y,p);}
+        @Override protected void onDraw(Canvas c){super.onDraw(c);float scale=Math.min(getWidth(),getHeight())/40f;c.save();c.translate((getWidth()-40*scale)/2,(getHeight()-40*scale)/2);c.scale(scale,scale);p.setStrokeWidth(3);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path q=new Path();
+            switch(glyph){
+            case "weights":line(c,3,20,37,20);for(int x:new int[]{7,12,28,33})c.drawRoundRect(x-2,11,x+2,29,2,2,p);break;
+            case "calendar":c.drawRoundRect(5,8,35,34,4,4,p);line(c,5,15,35,15);line(c,12,4,12,10);line(c,28,4,28,10);for(int x:new int[]{12,20,28})for(int y:new int[]{21,28})c.drawPoint(x,y,p);break;
+            case "chart":p.setStyle(Paint.Style.FILL);c.drawRoundRect(5,23,12,35,1,1,p);c.drawRoundRect(16,15,23,35,1,1,p);c.drawRoundRect(27,5,34,35,1,1,p);break;
+            case "heart":q.moveTo(20,34);q.cubicTo(15,28,4,23,4,14);q.cubicTo(4,4,15,3,20,12);q.cubicTo(25,3,36,4,36,14);q.cubicTo(36,23,25,28,20,34);c.drawPath(q,p);line(c,10,20,16,20);line(c,16,20,19,14);line(c,19,14,23,25);line(c,23,25,26,20);line(c,26,20,30,20);break;
+            case "food":q.moveTo(20,12);q.cubicTo(4,3,2,20,10,30);q.cubicTo(15,38,20,32,20,32);q.cubicTo(31,38,37,22,34,15);q.cubicTo(31,8,25,9,20,12);c.drawPath(q,p);q.reset();q.moveTo(20,12);q.quadTo(21,3,30,3);q.quadTo(28,10,20,12);c.drawPath(q,p);break;
+            case "run":c.drawCircle(25,7,4,p);line(c,20,14,15,24);line(c,15,24,24,29);line(c,24,29,21,36);line(c,15,24,9,32);line(c,9,32,3,32);line(c,20,14,28,19);line(c,28,19,35,16);line(c,20,14,11,14);line(c,11,14,7,21);break;
+            case "trophy":q.moveTo(11,5);q.lineTo(29,5);q.lineTo(29,17);q.quadTo(29,26,20,27);q.quadTo(11,26,11,17);q.close();c.drawPath(q,p);q.reset();q.moveTo(11,8);q.lineTo(4,8);q.quadTo(3,20,11,21);q.moveTo(29,8);q.lineTo(36,8);q.quadTo(37,20,29,21);c.drawPath(q,p);line(c,20,27,20,34);line(c,11,35,29,35);break;
+            case "play":c.drawRoundRect(3,7,37,33,5,5,p);q.moveTo(16,13);q.lineTo(27,20);q.lineTo(16,27);q.close();c.drawPath(q,p);break;
+            default:c.drawRoundRect(9,9,31,31,3,3,p);for(int i=13;i<=27;i+=7){line(c,i,4,i,9);line(c,i,31,i,36);line(c,4,i,9,i);line(c,31,i,36,i);}p.setStyle(Paint.Style.FILL);p.setTextSize(12);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);c.drawText("Т",20,24,p);break;
+            }c.restore();
+        }
+    }
+    private void showHealthHub(){
+        page=3;begin();heading("ЗДОРОВЬЕ И ФОРМА","Измерения и самочувствие");
+        button("Самочувствие и восстановление",YELLOW,this::showRecovery);button("Пульсометр и спортивные часы",BLUE,this::showHeart);button("МПК и выносливость",PURPLE,this::showFitness);button("Дневник воды и веса",BLUE,this::showWaterWeight);button("Полезные привычки",PURPLE,this::showHabits);button("Мой профиль",BLUE,this::showNutritionProfile);button("На главную",YELLOW,this::showHome);
     }
     private void showApprovedPoster(){
         page=3;begin();heading("АНТИСКУФ","Фирменная иллюстрация • пример оформления и показателей");
