@@ -1,0 +1,2 @@
+# ANTISKUF 0.7
+Three guided strength programs: Start 40+, bars, full body. Exercise sequence, sets, editable repetitions, manual set confirmation, rest countdown, optional spoken Russian prompts if Android TTS is available, haptic cues, history sets and reps. More visible training and personal import entry points. Existing nutrition and BLE remain. Personal imagery still imported locally. Schematic exercise animations, not realistic video. No permanent signing or GPS yet. Rest alerts are foreground only.
