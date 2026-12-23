@@ -3,11 +3,11 @@ android {
     namespace 'com.antiskuf.app'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.antiskuf.app'
+        applicationId 'com.antiskuf.app.personal'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '0.9.0'
+        versionCode 10
+        versionName '0.9.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
