@@ -813,7 +813,7 @@ public class MainActivity extends Activity {
         button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
     }
-    private boolean hasExerciseMotion(ExerciseMedia.Item item){return item!=null;}
+    private boolean hasExerciseMotion(ExerciseMedia.Item item){return item!=null&&(assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("original_smooth/"+item.id+"/0.jpg")||assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg"));}
     private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
     private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
     private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
@@ -837,30 +837,31 @@ public class MainActivity extends Activity {
     }
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
-        android.widget.FrameLayout holder=new android.widget.FrameLayout(this);
-        content.addView(holder,new LinearLayout.LayoutParams(-1,dp(height)));
-        TechniqueMotion rig=new TechniqueMotion(this,item.id);
-        holder.addView(rig,new android.widget.FrameLayout.LayoutParams(-1,-1));
-        final ExerciseMedia.Player[] photo={null};
-        final boolean[] picture={false};
-        compactRow(new String[]{"Пауза / пуск","Скорость ½ / 1×"},new Runnable[]{()->{if(picture[0]&&photo[0]!=null)photo[0].toggle();else rig.toggle();},()->{if(picture[0]&&photo[0]!=null)photo[0].speed();else rig.speed();}});
+        if(!hasExerciseMotion(item)){
+            if(assetExists("motion/"+item.id+".jpg")){
+                ImageView image=new ImageView(this);
+                try(InputStream in=LegacyMedia.open(this,"motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));
+                text("Оригинальная фотография техники",13,MUTED,false);
+            }else text("Фотографическая анимация пока не подготовлена. Техника упражнения — ниже.",14,MUTED,false);
+            return;
+        }
+        ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);
+        content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
+        compactRow(new String[]{"Пауза / пуск","Скорость ½ / 1×"},new Runnable[]{player::toggle,player::speed});
         if(height>=180){
-            android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(100);
-            bar.setContentDescription("Фаза движения");bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-                public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){if(user){if(picture[0]&&photo[0]!=null)photo[0].seek(v);else rig.seek(v);}}
+            android.widget.SeekBar bar=new android.widget.SeekBar(this);
+            bar.setContentDescription("Фаза движения");bar.setMax(100);
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){if(user)player.seek(v);}
                 public void onStartTrackingTouch(android.widget.SeekBar b){}
                 public void onStopTrackingTouch(android.widget.SeekBar b){}
-            });content.addView(bar,new LinearLayout.LayoutParams(-1,dp(38)));
-        }
-        compactRow(new String[]{"‹ Фаза","Фаза ›"},new Runnable[]{()->{if(picture[0]&&photo[0]!=null)photo[0].step(-1);else rig.step(-1);},()->{if(picture[0]&&photo[0]!=null)photo[0].step(1);else rig.step(1);}});
-        if(assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg")){
-            button("Плавная схема / прежние кадры",BLUE,()->{
-                holder.removeAllViews();picture[0]=!picture[0];
-                if(picture[0]){if(photo[0]==null)photo[0]=new ExerciseMedia.Player(this,item.id);holder.addView(photo[0],new android.widget.FrameLayout.LayoutParams(-1,-1));}
-                else holder.addView(rig,new android.widget.FrameLayout.LayoutParams(-1,-1));
             });
+            content.addView(bar,new LinearLayout.LayoutParams(-1,dp(38)));
         }
-        text("Учебная схема • не оценка индивидуальной техники. Изучай описание упражнения.",13,MUTED,false);
+        if(player.hasFrames())compactRow(new String[]{"‹ Кадр","Кадр ›"},new Runnable[]{()->player.step(-1),()->player.step(1)});
+        if(player.hasSmooth())button("Плавные / оригинальные кадры",BLUE,player::mode);
     }
     private void showExercise(ExerciseMedia.Item item){if(item==null){showExercises();return;}showExercise(item,()->showExerciseCategory(item.category));}
     private void showExercise(ExerciseMedia.Item item,Runnable parent){
