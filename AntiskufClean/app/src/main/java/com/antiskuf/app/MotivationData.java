@@ -2,12 +2,12 @@ package com.antiskuf.app;
 final class MotivationData {
  static final class Quote{final String ru,author,origin,url;Quote(String r,String a,String o,String u){ru=r;author=a;origin=o;url=u;}}
  static final Quote[] QUOTES={
- new Quote("Наши сомнения — предатели, из-за них мы теряем то хорошее, чего могли бы достичь.","Уильям Шекспир","Мера за меру, акт I, сцена IV","https://www.gutenberg.org/cache/epub/16732/pg16732-images.html"),
- new Quote("Давление — это привилегия.","Билли Джин Кинг","US Open, рассказ о происхождении фразы, 2024","https://www.usopen.org/amp/en_US/news/articles/2024-07-19/billie_jean_king_reveals_origin_of_iconic_quote_pressure_is_a_privilege.html"),
- new Quote("Я хотел быть в настоящем моменте.","Кэмерон Майлер","Интервью МОК, Olympian Artists, Beijing 2022 (фрагмент)","https://www.olympics.com/ioc/arts-and-culture/oly-art/cameron-myler"),
- new Quote("Я усвоила благодаря спорту стойкость, дисциплину и смелость.","Кирсти Ковентри","Интервью МОК, Milano Cortina 2026 (фрагмент)","https://www.olympics.com/ioc/news/sport-takes-her-places-the-inspiring-journeys-of-female-athletes-at-milano-cortina-2026"),
+ new Quote("Наши сомнения — предатели: из-за них мы теряем то хорошее, чего могли бы достичь.","Уильям Шекспир","«Мера за меру», акт I, сцена IV","https://www.gutenberg.org/cache/epub/16732/pg16732-images.html"),
+ new Quote("Давление — это привилегия.","Билли Джин Кинг","Открытый чемпионат США по теннису, рассказ о происхождении фразы, 2024 г.","https://www.usopen.org/amp/en_US/news/articles/2024-07-19/billie_jean_king_reveals_origin_of_iconic_quote_pressure_is_a_privilege.html"),
+ new Quote("Я хотела быть в настоящем моменте.","Кэмерон Майлер","Интервью МОК, проект «Олимпийские художники», Пекин, 2022 г. (фрагмент)","https://www.olympics.com/ioc/arts-and-culture/oly-art/cameron-myler"),
+ new Quote("Я усвоила благодаря спорту стойкость, дисциплину и смелость.","Кирсти Ковентри","Интервью МОК, Милан и Кортина-д’Ампеццо, 2026 г. (фрагмент)","https://www.olympics.com/ioc/news/sport-takes-her-places-the-inspiring-journeys-of-female-athletes-at-milano-cortina-2026"),
  new Quote("Я так рада, что вся проделанная работа завершилась этим результатом.","Каори Сакамото","Интервью после олимпийской медали, 17.02.2022 (фрагмент)","https://www.olympics.com/ioc/news/figure-skating-women-japan-surprise-sakamoto-kaori-beijing-2022"),
- new Quote("Упорный труд окупится.","Фань Кэсинь","Профиль спортсменки, Beijing 2022","https://stacy.olympics.com/beijing-2022/olympic-games/en/results/short-track-speed-skating/athlete-profile-n1057890-kexin-fan.htm"),
+ new Quote("Упорный труд окупится.","Фань Кэсинь","Профиль спортсменки, Пекин, 2022 г.","https://stacy.olympics.com/beijing-2022/olympic-games/en/results/short-track-speed-skating/athlete-profile-n1057890-kexin-fan.htm"),
  new Quote("Чемпионы продолжают играть, пока не сделают всё правильно.","Билли Джин Кинг","US Open, Champions of equality, 2023","https://www.usopen.org/en_US/news/articles/2023-08-15/champions_of_equality_just_keep_playing.html")
  };
  static final String[] TOPICS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Бокс","Сноуборд","Восстановление","Фитнес","Дисциплина","Возвращение после 40"};
@@ -29,7 +29,7 @@ final class MotivationData {
  };
  static final String[] END={"Сегодня ты не просто планировал — ты действовал.","Не гонись за чужим рекордом. Сохрани свой ритм.","Одна тренировка — ещё одна отметка в твоей истории.","Завтра не нужно быть идеальным. Достаточно продолжать в своём темпе.","Восстановись. Следующая тренировка — новый шанс.","Сделано. Записано. Это твоя работа.","Главное — не один рекорд, а возможность возвращаться к движению."};
  static String title(String s){return TITLES[category(s)];}
- static String article(String s,int n){return ARTICLES[category(s)]+"\n\n"+new String[]{"Отметь, что получилось сегодня, и выбери одну небольшую цель на следующую тренировку.","Посмотри в дневнике на предыдущие результаты. Сравнивай только сопоставимые условия.","Если сегодня нагрузка была меньше обычной, это не обесценивает усилие. Сохраняй разумную регулярность."}[Math.floorMod(n,3)];}
+ static String article(String s,int n){return ARTICLES[category(s)]+"\n\n"+new String[]{"Отметь, что получилось сегодня, и выбери одну небольшую цель на следующую тренировку.","Посмотри в дневнике на предыдущие результаты. Сравнивай результаты только при сопоставимых условиях.","Если сегодня нагрузка была меньше обычной, это не обесценивает усилие. Сохраняй разумную регулярность."}[Math.floorMod(n,3)];}
  static String closing(int n){return END[Math.floorMod(n,END.length)];}
  static Quote quote(int n){return QUOTES[Math.floorMod(n,QUOTES.length)];}
 }

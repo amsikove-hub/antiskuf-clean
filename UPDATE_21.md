@@ -1,0 +1,1 @@
+Russian copy edit: 140 string occurrences revised across seven Java files. Text labels, exercise instructions, recipes, motivation, tracker and Bluetooth messages. Technical names retained where useful. Approved personal artwork and exercise assets unchanged; image text and third-party/system labels not guaranteed.

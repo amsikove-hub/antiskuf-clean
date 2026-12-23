@@ -12,7 +12,7 @@ final class RouteView extends View {
  private static final Set<String> LOADING=Collections.synchronizedSet(new HashSet<>());
  private static final ConcurrentHashMap<String,Long> RETRY=new ConcurrentHashMap<>();
  private final Paint p=new Paint(3);private final Paint tilePaint=new Paint(3);private final boolean streets;private List<OutdoorTracker.Pt> pts=Collections.emptyList();private OutdoorTracker.Pt preview;private int zoomDelta=0;
- RouteView(Context c,boolean streets){super(c);this.streets=streets;setContentDescription("Карта GPS маршрута");}
+ RouteView(Context c,boolean streets){super(c);this.streets=streets;setContentDescription("Карта маршрута по данным GPS");}
  void setRoute(List<OutdoorTracker.Pt> list){pts=list;invalidate();}
  void setPreview(OutdoorTracker.Pt q){preview=q;invalidate();}
  void zoom(int delta){zoomDelta=Math.max(-7,Math.min(3,zoomDelta+delta));invalidate();}
@@ -28,7 +28,7 @@ final class RouteView extends View {
  double cx=(px(minLon,z)+px(maxLon,z))/2,cy=(py(minLat,z)+py(maxLat,z))/2;double left=cx-w/2.,top=cy-h/2.;
  int shown=0;boolean pending=false;
  if(streets){for(int tx=(int)Math.floor(left/256);tx<=Math.floor((left+w)/256);tx++)for(int ty=(int)Math.floor(top/256);ty<=Math.floor((top+h)/256);ty++){if(ty<0||ty>=(1<<z))continue;int x=Math.floorMod(tx,1<<z);String key=z+"_"+x+"_"+ty;Bitmap b=CACHE.get(key);if(b!=null){c.drawBitmap(b,null,new RectF((float)(tx*256-left),(float)(ty*256-top),(float)((tx+1)*256-left),(float)((ty+1)*256-top)),tilePaint);shown++;}else{Long retry=RETRY.get(key);if(retry==null||retry<System.currentTimeMillis()){pending=true;load(key,z,x,ty);}}}}
- if(shown==0){label(c,streets?(pending?"Загрузка карты улиц…":"Карта недоступна • проверь интернет"):"Карта улиц отключена",h*.17f);}
+ if(shown==0){label(c,streets?(pending?"Загрузка карты улиц…":"Карта недоступна. Проверь подключение к интернету."):"Карта улиц отключена",h*.17f);}
  Path path=new Path();for(int i=0;i<points.size();i++){OutdoorTracker.Pt q=points.get(i);float x=(float)(px(q.lon,z)-left),y=(float)(py(q.lat,z)-top);if(i==0||q.gap)path.moveTo(x,y);else path.lineTo(x,y);}
  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(9);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xff101426);c.drawPath(path,p);p.setStrokeWidth(5);p.setColor(0xff21baff);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);
  OutdoorTracker.Pt first=points.get(0),last=points.get(points.size()-1);p.setColor(Color.WHITE);c.drawCircle((float)(px(first.lon,z)-left),(float)(py(first.lat,z)-top),10,p);p.setColor(0xff22bb77);c.drawCircle((float)(px(first.lon,z)-left),(float)(py(first.lat,z)-top),7,p);p.setColor(Color.WHITE);c.drawCircle((float)(px(last.lon,z)-left),(float)(py(last.lat,z)-top),11,p);p.setColor(0xff187cfa);c.drawCircle((float)(px(last.lon,z)-left),(float)(py(last.lat,z)-top),8,p);

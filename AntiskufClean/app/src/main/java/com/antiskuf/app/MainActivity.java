@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
     private TextView guideClock, guideTitle;
     private Button guideAction;
     private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"}};
-    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая • Продвинутый воркаут"};
+    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень"};
     private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12}};
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
@@ -211,7 +211,7 @@ public class MainActivity extends Activity {
         Bitmap approved=assetBitmap("personal/approved_hero.jpg");if(approved==null)approved=assetBitmap("personal/pointing.jpg");
         if(approved!=null){ImageView artwork=new ImageView(this);artwork.setImageBitmap(approved);artwork.setAdjustViewBounds(true);artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);artwork.setContentDescription("АНТИСКУФ. После 40 жизнь только начинается! Двигайся. Тренируйся. Молодей!");artwork.setBackground(shape(0xff080f24,BLUE));artwork.setClipToOutline(true);content.addView(artwork,new LinearLayout.LayoutParams(-1,-2));}
         button(session||guidedPlan>=0?"▶ ПРОДОЛЖИТЬ":"НАЧАТЬ ТРЕНИРОВКУ  ▶",YELLOW,()->{if(session||guidedPlan>=0)showTimer();else showSports();});
-        compactRow(new String[]{"План дня","МПК / форма","Часы / BLE"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
+        compactRow(new String[]{"План дня","МПК / форма","Часы и датчики"},new Runnable[]{this::showPlan,this::showFitness,this::showHeart});
         compactRow(new String[]{"Таймер отдыха","Привычки","Мой профиль"},new Runnable[]{this::showRestPage,this::showHabits,this::showNutritionProfile});
         inPanel(MAGENTA,()->{
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
         navBar(0);
     }
     private void showApprovedPoster(){
-        page=3;begin();heading("АНТИСКУФ","Фирменная иллюстрация • демонстрационные показатели на картинке");
+        page=3;begin();heading("АНТИСКУФ","Фирменная иллюстрация • пример оформления и показателей");
         Bitmap art=assetBitmap("personal/approved_poster.png");if(art!=null){ImageView v=new ImageView(this);v.setImageBitmap(art);v.setAdjustViewBounds(true);v.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(v,new LinearLayout.LayoutParams(-1,-2));}
         button("На главную",YELLOW,this::showHome);
     }
@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
         sportTile("Фитнес","Все группы мышц","motion/push.jpg",BLUE,()->showSport("Фитнес"));
         sportTile("Восстановление","Лёгкое движение","motion/recovery.jpg",PURPLE,()->showSport("Восстановление"));
         button("КРУГОВОЙ ВОРКАУТ • турник + брусья",YELLOW,()->prepareGuide(3));
-        compactRow(new String[]{"Свободные турники / брусья","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
+        compactRow(new String[]{"Свободная тренировка","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
     }
     private void showSport(String name){
         page=3;begin();heading(name,"Тренируйся в своём темпе");ExerciseMedia.Item sportItem=ExerciseMedia.find(name);if(sportItem!=null){addMotion(sportItem,250);muscleText(sportItem);text("✓ "+sportItem.good,15,0xff9bf8c2,false);text("✕ "+sportItem.bad,15,0xffff8290,false);}
@@ -298,16 +298,16 @@ public class MainActivity extends Activity {
         button("На главную",YELLOW,this::showHome);
     }
     private void muscleText(ExerciseMedia.Item item){
-        if(item==null)return;inPanel(BLUE,()->{text("РАБОТАЮЩИЕ МЫШЦЫ",18,WHITE,true);text("● Основные: "+item.main,17,0xff36e386,true);text("● Вспомогательные: "+item.extra,16,YELLOW,false);text("Подсветка показывает типичные группы, не измеренную нагрузку.",13,MUTED,false);});
+        if(item==null)return;inPanel(BLUE,()->{text("РАБОТАЮЩИЕ МЫШЦЫ",18,WHITE,true);text("● Основные: "+item.main,17,0xff36e386,true);text("● Вспомогательные: "+item.extra,16,YELLOW,false);text("Цветом выделены группы мышц, участвующие в упражнении. Это не измерение нагрузки.",13,MUTED,false);});
     }
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
         if(!assetExists("motion/"+item.id+".gif")){
             if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
-            text("Для этого варианта пока доступен текстовый разбор, не анимация.",14,MUTED,false);return;
+            text("Для этого упражнения пока доступен только текстовый разбор техники.",14,MUTED,false);return;
         }
         ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
-        button("Пауза / продолжить",BLUE,player::toggle);button("Замедлить / обычная скорость",PURPLE,player::speed);
+        button("Пауза / продолжить",BLUE,player::toggle);button("Замедлить / восстановить скорость",PURPLE,player::speed);
     }
     private void showExercise(ExerciseMedia.Item item){
         page=3;begin();heading(item.name,"Техника движения");addMotion(item,310);muscleText(item);
@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
         inPanel(MAGENTA,()->{
             text("СЛОВА, КОТОРЫЕ ОСТАЮТСЯ",14,BLUE,true);
             text("«"+q.ru+"»",23,WHITE,true);text(q.author,17,YELLOW,true);
-            text(q.origin,13,MUTED,false);text("Перевод на русский",12,MUTED,false);
+            text(q.origin,13,MUTED,false);text("Перевод на русский язык",12,MUTED,false);
             button("Источник цитаты",BLUE,()->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(q.url)));}catch(Exception e){Toast.makeText(this,"Не удалось открыть источник",Toast.LENGTH_SHORT).show();}});
         });
     }
@@ -356,7 +356,7 @@ public class MainActivity extends Activity {
         JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
         for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
         final long total=week;final int done=recent;
-        inPanel(BLUE,()->{text("ТВОИ ПОБЕДЫ",20,BLUE,true);text(count+" сохранённых тренировок",26,YELLOW,true);text("За последние 7 дней: "+done+" • "+formatTime(total),16,WHITE,false);text("Не соревнование с чужим возрастом. Твой собственный путь.",16,WHITE,false);});
+        inPanel(BLUE,()->{text("ТВОИ ПОБЕДЫ",20,BLUE,true);text(count+" сохранённых тренировок",26,YELLOW,true);text("За последние 7 дней: "+done+" • "+formatTime(total),16,WHITE,false);text("Не сравнивай себя с другими. У каждого свой путь.",16,WHITE,false);});
         if(all.length()>0)button("Последняя победа",YELLOW,()->showAchievement(all.optJSONObject(0)));
         int today=(int)(now/86400000L);quoteCard(MotivationData.quote(today));
         text("МОТИВАЦИОННЫЕ СТАТЬИ",20,BLUE,true);
@@ -365,7 +365,7 @@ public class MainActivity extends Activity {
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
     private void showHistory(){
-        page=3;begin();heading("Мой прогресс","Реальные сохранённые тренировки на этом телефоне");navBar(4);
+        page=3;begin();heading("Мой прогресс","Твои тренировки, сохранённые на телефоне");navBar(4);
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
@@ -384,7 +384,7 @@ public class MainActivity extends Activity {
         heart=text(monitor.pulseText(),30,BLUE,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),15,MUTED,false);
         workoutRing=addRing("ВРЕМЯ ТРЕНИРОВКИ");clock=text("",1,MUTED,false);clock.setVisibility(View.GONE);updateClock();if(isOutdoorSport())addOutdoorPanel();
-        text("ГРАФИК ПУЛЬСА • последние замеры",15,BLUE,true); graph=new PulseGraph();content.addView(graph,new LinearLayout.LayoutParams(-1,dp(155)));
+        text("ГРАФИК ПУЛЬСА • последние измерения",15,BLUE,true); graph=new PulseGraph();content.addView(graph,new LinearLayout.LayoutParams(-1,dp(155)));
         button("Старт / продолжить",YELLOW,() -> {if(started==0){if(!session){outdoor.reset();outdoorPermissionAsked=false;samples.clear();pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;}session=true; started=SystemClock.elapsedRealtime();requestOutdoor();syncOutdoor(); vibrate(START);if(graph!=null)graph.invalidate();} updateClock();});
         button("Пауза",PURPLE,() -> {if(started!=0){accumulated+=SystemClock.elapsedRealtime()-started; started=0;syncOutdoor(); vibrate(new long[]{0,90});} updateClock();});
         addRestControls();
@@ -444,7 +444,7 @@ public class MainActivity extends Activity {
     }
     private void chooseRest(boolean start){
         EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setText(""+prefs.getInt("default_rest",60));
-        new AlertDialog.Builder(this).setTitle("Интервал отдыха, секунд (10–900)").setView(input).setNegativeButton("Отмена",null).setPositiveButton(start?"Начать":"Сохранить",(d,x)->{try{int n=Integer.parseInt(input.getText().toString());if(n<10||n>900)throw new Exception();prefs.edit().putInt("default_rest",n).apply();if(start)beginFreeRest(n);else showSettings();}catch(Exception ex){Toast.makeText(this,"Введите от 10 до 900 секунд",Toast.LENGTH_SHORT).show();}}).show();
+        new AlertDialog.Builder(this).setTitle("Интервал отдыха, с (10–900)").setView(input).setNegativeButton("Отмена",null).setPositiveButton(start?"Начать":"Сохранить",(d,x)->{try{int n=Integer.parseInt(input.getText().toString());if(n<10||n>900)throw new Exception();prefs.edit().putInt("default_rest",n).apply();if(start)beginFreeRest(n);else showSettings();}catch(Exception ex){Toast.makeText(this,"Укажи время от 10 до 900 секунд",Toast.LENGTH_SHORT).show();}}).show();
     }
     private void addRestControls(){
         inPanel(PURPLE,()->{
@@ -462,14 +462,14 @@ public class MainActivity extends Activity {
         page=3;begin();heading("БЕГ","Техника, специальные беговые упражнения, интервалы");
         if(runPlan>=0)button("Продолжить беговую программу",YELLOW,this::showRunActive);
         ExerciseMedia.Item run=ExerciseMedia.find("Бег");addMotion(run,260);muscleText(run);
-        text("Постановка стопы: мягкая опора близко под корпусом. Не меняй насильно привычный тип приземления. Руки двигаются вперёд-назад, плечи расслаблены.",16,WHITE,false);
-        text("Каденс — суммарное число шагов обеих ног в минуту. Универсальной нормы 180 нет.",15,BLUE,false);
-        button("Посчитать каденс вручную",BLUE,()->{EditText f=new EditText(this);f.setInputType(InputType.TYPE_CLASS_NUMBER);f.setHint("Шагов обеими ногами за 30 секунд");new AlertDialog.Builder(this).setTitle("Каденс").setView(f).setNegativeButton("Отмена",null).setPositiveButton("Рассчитать",(d,x)->{try{int n=Integer.parseInt(f.getText().toString());if(n<1||n>150)throw new Exception();prefs.edit().putInt("cadence",n*2).apply();showRunning();}catch(Exception ex){Toast.makeText(this,"Проверь число шагов",Toast.LENGTH_SHORT).show();}}).show();});
-        if(prefs.contains("cadence"))text("Последний ручной замер: "+prefs.getInt("cadence",0)+" шаг/мин",19,YELLOW,true);
+        text("Постановка стопы: мягкая опора близко под корпусом. Не меняй насильно привычный тип приземления. Руки движутся вперёд и назад, плечи расслаблены.",16,WHITE,false);
+        text("Каденс — суммарное число шагов обеих ног в минуту. Универсальной нормы в 180 шагов в минуту нет.",15,BLUE,false);
+        button("Посчитать каденс вручную",BLUE,()->{EditText f=new EditText(this);f.setInputType(InputType.TYPE_CLASS_NUMBER);f.setHint("Количество шагов обеими ногами за 30 секунд");new AlertDialog.Builder(this).setTitle("Каденс").setView(f).setNegativeButton("Отмена",null).setPositiveButton("Рассчитать",(d,x)->{try{int n=Integer.parseInt(f.getText().toString());if(n<1||n>150)throw new Exception();prefs.edit().putInt("cadence",n*2).apply();showRunning();}catch(Exception ex){Toast.makeText(this,"Проверь число шагов",Toast.LENGTH_SHORT).show();}}).show();});
+        if(prefs.contains("cadence"))text("Последнее ручное измерение: "+prefs.getInt("cadence",0)+" шаг/мин",19,YELLOW,true);
         button("СВОБОДНЫЙ БЕГ • GPS И КАРТА",YELLOW,()->showSport("Бег"));
         button("Специальные беговые упражнения",YELLOW,()->showExerciseCategory("Беговые"));
-        for(int p=0;p<3;p++){final int id=p;inPanel(BLUE,()->{text(runNames[id],23,WHITE,true);text(id==0?"25 мин • 5 × (1 мин бег + 2 мин шаг)":id==1?"25 мин • 5 разминка + 15 бег + 5 заминка":"24 мин • 4 × (2 мин бег + 90 сек шаг), разминка и заминка",15,BLUE,false);button("Начать программу",YELLOW,()->startRun(id));});}
-        text("Все интервалы в комфортном темпе, не спринт. При боли, головокружении или необычной одышке прекрати занятие.",14,MUTED,false);
+        for(int p=0;p<3;p++){final int id=p;inPanel(BLUE,()->{text(runNames[id],23,WHITE,true);text(id==0?"25 мин • 5 × (1 мин бега + 2 мин ходьбы)":id==1?"25 мин • 5 мин разминки + 15 мин бега + 5 мин заминки":"24 мин • 4 × (2 мин бега + 90 с ходьбы), разминка и заминка",15,BLUE,false);button("Начать программу",YELLOW,()->startRun(id));});}
+        text("Выполняй все интервалы в комфортном темпе, без спринтерских ускорений. При боли, головокружении или необычной одышке прекрати занятие.",14,MUTED,false);
         addRestControls();button("На главную",MUTED,this::showHome);
     }
     private void showSki(){
@@ -486,21 +486,21 @@ public class MainActivity extends Activity {
             text(runNames[id],23,WHITE,true);
             int seconds=0;for(int t:runTimes[id])seconds+=t;
             text((seconds/60)+" мин "+(seconds%60==0?"":(seconds%60)+" сек"),20,YELLOW,true);
-            text(id==3?"5 мин разминка • 2 × (5 мин ход + 2 мин восстановление) • 5 мин заминка":id==4?"5 мин разминка • 3 × (4 мин коньковый + 2 мин лёгкий ход) • 5 мин заминка":"10 мин разминка • 4 × (3 мин устойчивый темп + 2 мин лёгкий ход) • 5 мин заминка",16,WHITE,false);
+            text(id==3?"5 мин разминки • 2 × (5 мин хода + 2 мин восстановления) • 5 мин заминки":id==4?"5 мин разминки • 3 × (4 мин конькового хода + 2 мин лёгкого хода) • 5 мин заминки":"10 мин разминки • 4 × (3 мин в устойчивом темпе + 2 мин лёгкого хода) • 5 мин заминки",16,WHITE,false);
             button("Начать лыжную тренировку",YELLOW,()->startRun(id));
         });}
         text("ПЛАН НА 8 НЕДЕЛЬ",23,YELLOW,true);
-        String[][] weeks={{"1–2 недели","2 выхода по 20–30 мин • ровная трасса, техника и лёгкий ход."},{"3–4 недели","2–3 выхода по 25–40 мин при хорошем восстановлении • постепенно увеличивай время."},{"5–6 недели","2–3 выхода • один с умеренными интервалами, остальные лёгкие."},{"7–8 недели","2–3 выхода • один спокойный контрольный маршрут. Сравни самочувствие, время и пульс, учитывая условия."}};
+        String[][] weeks={{"Недели 1–2","2 выхода по 20–30 мин • ровная трасса, техника и лёгкий ход."},{"Недели 3–4","2–3 выхода по 25–40 мин при хорошем восстановлении • постепенно увеличивай время."},{"Недели 5–6","2–3 занятия: одно с умеренными интервалами, остальные — в лёгком темпе."},{"Недели 7–8","2–3 выхода • один спокойный контрольный маршрут. Сравни самочувствие, время и пульс, учитывая условия."}};
         for(String[] week:weeks)inPanel(BLUE,()->{text(week[0],19,YELLOW,true);text(week[1],16,WHITE,false);});
-        text("Это ориентир, а не обязательный объём. Сокращай занятие при усталости, холоде или плохих условиях. Дни отдыха между нагрузками. При боли, необычной одышке, головокружении остановись.",14,MUTED,false);
-        text("GPS измеряет дистанцию и скорость. Шагомер телефона не измеряет лыжные циклы точно.",14,MUTED,false);
+        text("Это ориентир, а не обязательный объём. Сокращай занятие при усталости, холоде или плохих условиях. Оставляй дни отдыха между тренировками. При боли, необычной одышке, головокружении остановись.",14,MUTED,false);
+        text("GPS измеряет дистанцию и скорость. Шагомер телефона не может точно подсчитывать лыжные циклы.",14,MUTED,false);
         addRestControls();button("На главную",YELLOW,this::showHome);
     }
     private void skiLesson(String title,String good,String mistake){
         inPanel(BLUE,()->{text(title,21,YELLOW,true);text("✓ "+good,17,0xff9bf8c2,false);text("✕ "+mistake,15,0xffff8290,false);});
     }
     private void showSkiBeginner(){
-        page=3;begin();heading("ПЕРВЫЙ ВЫХОД","Учимся на ровном участке, не на спуске");
+        page=3;begin();heading("ПЕРВЫЙ ВЫХОД","Учимся на ровном участке, а не на спуске");
         skiLesson("1. Подготовка","Проверь ботинки, крепления и палки. Для классики нужна лыжня; для конька — широкая укатанная трасса. Одежда по погоде.","Начинать на крутом или обледенелом участке, использовать неподходящие лыжи.");
         skiLesson("2. Стойка","Стопы устойчивы, колени и голеностопы мягко согнуты. Корпус слегка наклонён вперёд от голеностопов. Смотри по ходу движения.","Прямые жёсткие колени, вес на пятках, взгляд только вниз.");
         skiLesson("3. Баланс без палок","Переноси вес с одной ноги на другую, начни с коротких шагов. Попробуй короткое скольжение на одной лыже рядом с устойчивой опорой.","Гнаться за длиной скольжения и скоростью, пока нет равновесия.");
@@ -516,10 +516,10 @@ public class MainActivity extends Activity {
             skiLesson("3. Скольжение","Перенеси таз над новой опорной лыжей и скользи, удерживая баланс. Подведи свободную ногу без широкого маха.","Заваливать колено внутрь, торопиться переставлять ноги.");
             skiLesson("4. Палки","Сначала освой перенос веса без палок. Затем добавь согласованное отталкивание двумя палками в удобном ритме.","Ставить палки далеко в стороны, тянуть только руками.");
         }else{
-            skiLesson("1. Постановка лыж","Обе лыжи параллельны в лыжне. Колени мягкие; сохраняй равновесие над опорной лыжей.","Разворачивать носки наружу, как в коньковом ходе.");
-            skiLesson("2. Толчок ногой","На лыже, которая держит снег, перенеси вес и оттолкнись назад-вниз. Скользи на другой лыже.","Опираться сразу на обе ноги, отталкиваться без переноса веса.");
+            skiLesson("1. Постановка лыж","Обе лыжи параллельны в лыжне. Слегка согни колени и сохраняй равновесие над опорной лыжей.","Разворачивать носки наружу, как в коньковом ходе.");
+            skiLesson("2. Толчок ногой","Перенеси вес на лыжу, которая сцеплена со снегом, и оттолкнись назад и вниз. Скользи на другой лыже.","Опираться сразу на обе ноги, отталкиваться без переноса веса.");
             skiLesson("3. Перенос веса","Переноси таз над скользящей лыжей. Подтяни свободную ногу вперёд без чрезмерного шага.","Выбрасывать лыжу слишком далеко, садиться назад.");
-            skiLesson("4. Работа палками","В попеременном двухшажном ходе противоположная рука и нога работают согласованно, палка помогает продвижению.","Одноимённая рука и нога в попеременном ходе, слишком ранний толчок руками.");
+            skiLesson("4. Работа палками","В попеременном двухшажном ходе противоположная рука и нога работают согласованно, палка помогает продвижению.","Одновременная работа руки и ноги с одной стороны, слишком ранний толчок руками.");
         }
         text("Осваивай движения по одному. Анимация помогает понять фазы, но не заменяет инструктора и безопасный учебный участок.",14,MUTED,false);
         addRestControls();button("Начать программу после освоения техники",YELLOW,()->startRun(skate?4:3));button("К лыжам",BLUE,this::showSki);
@@ -555,10 +555,10 @@ public class MainActivity extends Activity {
         page=3;begin();heading("МОЯ ТРЕНИРОВАННОСТЬ","МПК • аэробная форма • личные результаты");
         if(prefs.contains("vo2_value")){
             double value=Double.parseDouble(prefs.getString("vo2_value","0"));int age=prefs.getInt("vo2_age",40),sex=prefs.getInt("vo2_sex",0);
-            inPanel(BLUE,()->{text("МПК / VO₂max",20,BLUE,true);text(String.format(Locale.ROOT,"%.1f",value)+" мл/кг/мин",35,YELLOW,true);text(prefs.getString("vo2_source","Внесённый результат"),15,WHITE,false);
-                double[] refs=FitnessData.reference(age,sex);if(refs!=null){text(FitnessData.band(value,refs),22,WHITE,true);text("Возрастная группа "+(age/10*10)+"–"+(age/10*10+9)+" лет",16,BLUE,false);text("25-й процентиль: "+refs[0]+" • медиана: "+refs[1]+" • 75-й: "+refs[2],15,WHITE,false);text("FRIEND 2015: лабораторная выборка США. Сравнение оценочного МПК приблизительное.",13,MUTED,false);}else text("Возраст вне таблицы 20–79 лет.",14,MUTED,false);});
+            inPanel(BLUE,()->{text("МПК (максимальное потребление кислорода)",20,BLUE,true);text(String.format(Locale.ROOT,"%.1f",value)+" мл/кг/мин",35,YELLOW,true);text(prefs.getString("vo2_source","Внесённый результат"),15,WHITE,false);
+                double[] refs=FitnessData.reference(age,sex);if(refs!=null){text(FitnessData.band(value,refs),22,WHITE,true);text("Возрастная группа "+(age/10*10)+"–"+(age/10*10+9)+" лет",16,BLUE,false);text("25-й процентиль: "+refs[0]+" • медиана: "+refs[1]+" • 75-й: "+refs[2],15,WHITE,false);text("Исследование FRIEND (США, 2015). Сравнение расчётного МПК с лабораторными нормативами приблизительное.",13,MUTED,false);}else text("Возраст вне таблицы 20–79 лет.",14,MUTED,false);});
         }else text("Пока нет результата МПК. Внеси измерение или рассчитай оценку по ходьбе.",17,WHITE,false);
-        button("Внести МПК с часов / лаборатории",YELLOW,()->fitnessInput(false));button("Оценка МПК • тест ходьбы Rockport",BLUE,()->fitnessInput(true));
+        button("Внести МПК с часов / лаборатории",YELLOW,()->fitnessInput(false));button("Оценка МПК • тест ходьбы Рокпорта",BLUE,()->fitnessInput(true));
         text("История МПК",20,BLUE,true);try{JSONArray a=new JSONArray(prefs.getString("vo2_history","[]"));for(int k=a.length()-1;k>=Math.max(0,a.length()-12);k--){JSONObject j=a.getJSONObject(k);text(j.getString("date")+" • "+j.getString("value")+" • "+j.getString("source"),15,WHITE,false);}}catch(Exception ignored){}
         text("МПК характеризует аэробную выносливость, а не всю физическую форму. Силу оценивай по собственным результатам подходов и повторений.",15,MUTED,false);
         button("Дневник тренировок",BLUE,this::showHistory);button("На главную",MUTED,this::showHome);
@@ -566,19 +566,19 @@ public class MainActivity extends Activity {
     private EditText fitnessField(String hint){EditText f=new EditText(this);f.setTextColor(WHITE);f.setHintTextColor(MUTED);f.setHint(hint);f.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);content.addView(f);return f;}
     private double fitNumber(EditText f){return Double.parseDouble(f.getText().toString().replace(',','.'));}
     private void fitnessInput(boolean rock){
-        page=3;begin();heading(rock?"Тест Rockport • 1 миля":"Внести результат","МПК в мл/кг/мин");
+        page=3;begin();heading(rock?"Тест Рокпорта • 1 миля":"Внести результат","МПК в мл/кг/мин");
         if(rock)text("Только если тебе безопасна быстрая ходьба. После разминки пройди 1,609 км по ровной трассе максимально быстро, не переходя на бег. Измерь время и пульс в конце. При симптомах или сомнениях сначала обсуди тест с врачом.",15,WHITE,false);
         EditText age=fitnessField("Возраст, лет");age.setText(""+prefs.getInt("vo2_age",40));
         android.widget.Spinner sex=new android.widget.Spinner(this);sex.setAdapter(new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Мужской","Женский"}));sex.setSelection(prefs.getInt("vo2_sex",0));content.addView(sex);
-        EditText weight=fitnessField(rock?"Масса тела, кг":"МПК, мл/кг/мин");EditText minutes=rock?fitnessField("Время, минуты с дробью (например 15,5)"):null;EditText hr=rock?fitnessField("Пульс в конце, уд/мин"):null;
+        EditText weight=fitnessField(rock?"Масса тела, кг":"МПК, мл/кг/мин");EditText minutes=rock?fitnessField("Время, мин (например, 15,5)"):null;EditText hr=rock?fitnessField("Пульс в конце, уд/мин"):null;
         button("Рассчитать и сохранить",YELLOW,()->{try{
             int a=(int)fitNumber(age),s=sex.getSelectedItemPosition();double val=fitNumber(weight);
             if(a<20||a>99||!Double.isFinite(val))throw new Exception();
             if(rock){double t=fitNumber(minutes),h=fitNumber(hr);if(a<30||a>69||val<35||val>200||t<8||t>40||h<45||h>210)throw new Exception();val=FitnessData.rockport(a,s,val,t,h);}
-            if(!Double.isFinite(val)||val<5||val>100)throw new Exception();String v=String.format(Locale.ROOT,"%.1f",val),source=rock?"Оценка Rockport":"Результат введён вручную";
+            if(!Double.isFinite(val)||val<5||val>100)throw new Exception();String v=String.format(Locale.ROOT,"%.1f",val),source=rock?"Оценка по тесту Рокпорта":"Результат введён вручную";
             JSONArray history=new JSONArray(prefs.getString("vo2_history","[]"));JSONObject j=new JSONObject();j.put("date",new java.text.SimpleDateFormat("dd.MM.yyyy",Locale.getDefault()).format(new java.util.Date()));j.put("value",v);j.put("source",source);history.put(j);
             prefs.edit().putString("vo2_value",v).putInt("vo2_age",a).putInt("vo2_sex",s).putString("vo2_source",source).putString("vo2_history",history.toString()).apply();showFitness();
-        }catch(Exception ex){Toast.makeText(this,"Проверь данные. Rockport рассчитан для возраста 30–69 лет.",Toast.LENGTH_LONG).show();}});
+        }catch(Exception ex){Toast.makeText(this,"Проверь данные. Тест Рокпорта рассчитан на людей в возрасте 30–69 лет.",Toast.LENGTH_LONG).show();}});
         button("Назад",BLUE,this::showFitness);
     }
     private boolean streetsEnabled(){return prefs.getBoolean("street_map_v12",true);}
@@ -606,8 +606,8 @@ public class MainActivity extends Activity {
             text("МОЙ МАРШРУТ",18,WHITE,true);
             outdoorMap=new RouteView(this,streetsEnabled());outdoorMap.setBackground(shape(0xff101b31,BLUE));outdoorMap.setClipToOutline(true);content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(300)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);
             outdoorStatus=text(outdoor.status(),12,MUTED,false);
-            compactRow(new String[]{"GPS / шагомер",streetsEnabled()?"Карта: вкл":"Карта: выкл"},new Runnable[]{()->outdoor.requestPermissions(),()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
-            text("Карта улиц загружается внутри приложения через интернет; трек сохраняется на телефоне. При сворачивании — пауза.",12,MUTED,false);
+            compactRow(new String[]{"Геолокация и шагомер",streetsEnabled()?"Карта: включена":"Карта: выключена"},new Runnable[]{()->outdoor.requestPermissions(),()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
+            text("Карта улиц загружается через интернет. Маршрут сохраняется на телефоне. При сворачивании приложения тренировка приостанавливается.",12,MUTED,false);
         });
     }
     private void toggleStreetMap(Runnable refresh){
@@ -620,7 +620,7 @@ public class MainActivity extends Activity {
     }
     private void showSavedRoute(JSONObject item){
         page=3;begin();heading(item.optString("sport"),"Сохранённый маршрут");JSONObject data=item.optJSONObject("outdoor");if(data!=null)addOutdoorSummary(data);
-        button("Уличная карта • вкл / выкл",BLUE,()->toggleStreetMap(()->showSavedRoute(item)));button("К дневнику",YELLOW,this::showHistory);
+        button("Включить или выключить карту улиц",BLUE,()->toggleStreetMap(()->showSavedRoute(item)));button("К дневнику",YELLOW,this::showHistory);
     }
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
@@ -628,11 +628,11 @@ public class MainActivity extends Activity {
         button("Вибрация кнопок: "+(prefs.getBoolean("vibration",true)?"ВКЛ":"ВЫКЛ"),PURPLE,() -> {prefs.edit().putBoolean("vibration",!prefs.getBoolean("vibration",true)).apply(); showSettings();});
         button("Вибрация событий: "+(prefs.getBoolean("event_vibration",true)?"ВКЛ":"ВЫКЛ"),PURPLE,() -> {prefs.edit().putBoolean("event_vibration",!prefs.getBoolean("event_vibration",true)).apply(); showSettings();});
         button("Проверить сигнал датчика",BLUE,() -> vibrate(SENSOR));
-        button("Проверить длинный сигнал финиша",BLUE,() -> vibrate(FINISH));
+        button("Проверить сигнал завершения тренировки",BLUE,() -> vibrate(FINISH));
         text("Отклик зависит также от системных настроек звука и вибрации Android. Сигналы событий работают на телефоне.",14,MUTED,false);
         if(!packReady())button("Восстановить персональный пакет ZIP",YELLOW,this::pickPack);
         button("Голосовые подсказки: "+(prefs.getBoolean("guide_voice",true)?"ВКЛ":"ВЫКЛ"),PURPLE,()->{boolean enable=!prefs.getBoolean("guide_voice",true);prefs.edit().putBoolean("guide_voice",enable).apply();if(!enable&&voice!=null)voice.stop();showSettings();});
-        button("Звонок окончания отдыха: "+(prefs.getBoolean("rest_bell",true)?"ВКЛ":"ВЫКЛ"),YELLOW,()->{prefs.edit().putBoolean("rest_bell",!prefs.getBoolean("rest_bell",true)).apply();showSettings();});
+        button("Сигнал окончания отдыха: "+(prefs.getBoolean("rest_bell",true)?"ВКЛ":"ВЫКЛ"),YELLOW,()->{prefs.edit().putBoolean("rest_bell",!prefs.getBoolean("rest_bell",true)).apply();showSettings();});
         button("Проверить звонок отдыха",BLUE,this::restBell);
         button("Отдых по умолчанию: "+prefs.getInt("default_rest",60)+" сек",PURPLE,()->chooseRest(false));
         if(packReady())button("Посмотреть анимированную заставку",PURPLE,this::showSplash);
@@ -729,7 +729,7 @@ public class MainActivity extends Activity {
         page=3;begin();heading(guideNames[id],"Подготовка • разминка 5–10 минут");
         text("Количество подходов: "+(id==1?3:2)+" на упражнение",18,WHITE,true);
         text("Целевые повторения можно менять во время занятия. Для подтягиваний и брусьев используй опору или помощь при необходимости.",16,MUTED,false);
-        EditText rest=new EditText(this);rest.setInputType(InputType.TYPE_CLASS_NUMBER);rest.setText(""+prefs.getInt("default_rest",60));rest.setHint("Отдых, секунд");content.addView(rest);text("Отдых между подходами, секунд (30–300)",14,BLUE,false);
+        EditText rest=new EditText(this);rest.setInputType(InputType.TYPE_CLASS_NUMBER);rest.setText(""+prefs.getInt("default_rest",60));rest.setHint("Отдых, секунд");content.addView(rest);text("Отдых между подходами, с (30–300)",14,BLUE,false);
         button("Начать после разминки",YELLOW,()->{try{int seconds=Integer.parseInt(rest.getText().toString());if(seconds<30||seconds>300)throw new Exception();guideLog=new JSONArray();circuitTargets=null;guideRestActual=seconds;freeRestUntil=0;guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=seconds;guidedRest=false;guidedRunning=false;guidedReps=guideTargets[id][0];sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем тренировку. "+guidePlans[id][0]);showGuide();}catch(Exception e){Toast.makeText(this,"Укажи отдых от 30 до 300 секунд",Toast.LENGTH_SHORT).show();}});
         button("Назад",BLUE,this::showGuidePlans);
     }
@@ -738,21 +738,21 @@ public class MainActivity extends Activity {
     private void prepareCircuit(int id){
         page=3;begin();heading(guideNames[id],"Разминка 5–10 минут • одна станция за другой");
         text("Подбирай посильные повторения, оставляя 2–3 в запасе. При боли, необычной одышке или головокружении остановись.",15,WHITE,false);
-        EditText rounds=circuitField("Кругов (1–5)",id==3?3:2);
-        EditText rest=circuitField("Отдых между упражнениями, сек (30–300)",75);
-        EditText between=circuitField("Отдых между кругами, сек (60–600)",150);
+        EditText rounds=circuitField("Количество кругов (1–5)",id==3?3:2);
+        EditText rest=circuitField("Отдых между упражнениями, с (30–300)",75);
+        EditText between=circuitField("Отдых между кругами, с (60–600)",150);
         EditText[] targets=new EditText[guidePlans[id].length];
         if(id==3){
-            EditText pull=circuitField("Максимум чистых подтягиваний (пример 15)",15);
-            EditText dip=circuitField("Максимум на брусьях (пример 20)",20);
-            button("Подобрать рабочие повторения • 60% от максимума",BLUE,()->{try{int a=circuitNumber(pull,1,100),b=circuitNumber(dip,1,150);targets[0].setText(""+Math.max(1,(int)Math.floor(a*.6)));targets[1].setText(""+Math.max(1,(int)Math.floor(b*.6)));}catch(Exception ex){Toast.makeText(this,"Укажи реальные максимумы",Toast.LENGTH_SHORT).show();}});
+            EditText pull=circuitField("Максимум чистых подтягиваний (например, 15)",15);
+            EditText dip=circuitField("Максимум отжиманий на брусьях (например, 20)",20);
+            button("Подобрать рабочие повторения • 60 % от максимума",BLUE,()->{try{int a=circuitNumber(pull,1,100),b=circuitNumber(dip,1,150);targets[0].setText(""+Math.max(1,(int)Math.floor(a*.6)));targets[1].setText(""+Math.max(1,(int)Math.floor(b*.6)));}catch(Exception ex){Toast.makeText(this,"Укажи реальные максимумы",Toast.LENGTH_SHORT).show();}});
         }
         for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+" • повторения",guideTargets[id][i]);
-        button("НАЧАТЬ КРУГОВУЮ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
+        button("НАЧАТЬ ТРЕНИРОВКУ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
             int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);int[] t=new int[targets.length];for(int i=0;i<t.length;i++)t[i]=circuitNumber(targets[i],1,100);
             if(session||guidedPlan>=0){showTimer();return;}
             circuitRounds=n;circuitRest=c;circuitTargets=t;guideLog=new JSONArray();guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=s;guideRestActual=s;guidedRest=false;guidedRunning=false;guidedReps=t[0];freeRestUntil=0;restUntil=0;sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Первый круг. "+currentExercise());showGuide();
-        }catch(Exception ex){Toast.makeText(this,"Проверь числа: круги 1–5, отдых в указанных пределах, повторения 1–100",Toast.LENGTH_LONG).show();}});
+        }catch(Exception ex){Toast.makeText(this,"Проверь значения: от 1 до 5 кругов, отдых в указанных пределах, от 1 до 100 повторений.",Toast.LENGTH_LONG).show();}});
         button("Назад",BLUE,this::showGuidePlans);
     }
     private void showSetLog(JSONObject item){page=3;begin();heading("ДНЕВНИК ПОДХОДОВ",item.optString("sport"));JSONArray log=item.optJSONArray("exercise_log");if(log!=null)for(int i=0;i<log.length();i++){JSONObject set=log.optJSONObject(i);if(set!=null)text((item.has("rounds")?"Круг ":"Подход ")+set.optInt("round")+" • "+set.optString("exercise")+" — "+set.optInt("count")+" "+set.optString("unit"),17,WHITE,false);}button("К дневнику",YELLOW,this::showHistory);}
@@ -767,7 +767,7 @@ public class MainActivity extends Activity {
         guideTitle=text(guidedRest?"ОТДЫХ • дальше "+currentExercise():currentExercise(),26,YELLOW,true);
         if(!guidedRest){ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());addMotion(item,260);muscleText(item);if(item!=null){text("✓ "+item.good,15,0xff9bf8c2,false);text("✕ "+item.bad,15,0xffff8290,false);}}
         guideRing=addRing("ПОДХОД / ОТДЫХ");guideClock=text("",1,MUTED,false);guideClock.setVisibility(View.GONE);
-        if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Цель удержания, секунд":"Повторения • укажи фактическое число",15,MUTED,false);
+        if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Время удержания, с":"Укажи фактическое количество повторений",15,MUTED,false);
             LinearLayout counts=new LinearLayout(this);counts.setGravity(Gravity.CENTER);content.addView(counts);Button minus=new Button(this);minus.setText("−");counts.addView(minus);TextView value=new TextView(this);value.setTextColor(WHITE);value.setTextSize(34);value.setGravity(Gravity.CENTER);value.setText(""+guidedReps);counts.addView(value,new LinearLayout.LayoutParams(0,-2,1));Button plus=new Button(this);plus.setText("+");counts.addView(plus);
             minus.setOnClickListener(v->{guidedReps=Math.max(0,guidedReps-1);value.setText(""+guidedReps);});plus.setOnClickListener(v->{guidedReps=Math.min(300,guidedReps+1);value.setText(""+guidedReps);});
         }
@@ -836,9 +836,9 @@ public class MainActivity extends Activity {
     private String dayData(String key){return key+"_"+today();}
     private void showHabits(){
         page=3;begin();heading("Привычки","Отмечай действия за сегодня");
-        String[] habits={"Выпил воду","Прогулялся","Сделал разминку","Отказался от сигарет сегодня","День без алкоголя","Подготовился ко сну"};
+        String[] habits={"Выпил воды","Прогулялся","Сделал разминку","Отказался от сигарет сегодня","День без алкоголя","Подготовился ко сну"};
         for(int i=0;i<habits.length;i++){final String key=dayData("habit"+i);boolean checked=prefs.getBoolean(key,false);button((checked?"✓ ":"○ ")+habits[i],checked?YELLOW:BLUE,()->{prefs.edit().putBoolean(key,!checked).apply();showHabits();});}
-        text("Отметки хранятся на телефоне. При зависимости безопасный отказ от алкоголя может потребовать врача.",14,MUTED,false);button("На главную",YELLOW,this::showHome);
+        text("Отметки хранятся на телефоне. При алкогольной зависимости для безопасного отказа от алкоголя может потребоваться помощь врача.",14,MUTED,false);button("На главную",YELLOW,this::showHome);
     }
     private static final String[] NUT_KEYS={"kcal","protein","fat","carb"};
     private static final String[] NUT_LABELS={"Ккал","Белки, г","Жиры, г","Углеводы, г"};
@@ -860,14 +860,14 @@ public class MainActivity extends Activity {
         inPanel(BLUE,()->{text("СЕГОДНЯ",16,BLUE,true);text(Math.round(totals[0])+" ккал"+(goal>0?" / "+goal:""),35,YELLOW,true);
             if(goal>0){ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(goal);p.setProgress((int)Math.min(goal,totals[0]));p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(12)));}
             LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row);for(int i=1;i<4;i++){TextView t=new TextView(this);t.setText(NUT_LABELS[i]+"\n"+nutFmt(totals[i]));t.setTextColor(i==1?BLUE:i==2?PURPLE:YELLOW);t.setTextSize(16);t.setGravity(Gravity.CENTER);row.addView(t,new LinearLayout.LayoutParams(0,dp(66),1));}
-            if(prefs.getInt("profile_kcal",0)>0){text("Цель Б "+prefs.getInt("profile_protein",0)+" г • Ж "+prefs.getInt("profile_fat",0)+" г • У "+prefs.getInt("profile_carb",0)+" г",15,WHITE,true);}
-            button(goal>0?"Изменить дневную цель":"Указать свою цель калорий",MUTED,this::setNutritionGoal);
+            if(prefs.getInt("profile_kcal",0)>0){text("Цель: Б "+prefs.getInt("profile_protein",0)+" г • Ж "+prefs.getInt("profile_fat",0)+" г • У "+prefs.getInt("profile_carb",0)+" г",15,WHITE,true);}
+            button(goal>0?"Изменить дневную цель":"Указать дневную норму калорий",MUTED,this::setNutritionGoal);
         });
         button("МОЙ ПРОФИЛЬ • рассчитать КБЖУ",YELLOW,this::showNutritionProfile);
         if(prefs.getInt("profile_kcal",0)>0)button("Меню под мою цель",PURPLE,this::showPersonalMenu);
         button("🍳  РЕЦЕПТЫ • ЧТО ПРИГОТОВИТЬ",YELLOW,()->showRecipes("Все"));
         button("＋  Продукты • рассчитать порцию",BLUE,this::showFoodCatalog);
-        button("＋  Ввести КБЖУ с упаковки",PURPLE,this::manualMeal);
+        button("＋  Ввести КБЖУ по данным упаковки",PURPLE,this::manualMeal);
         text("ДНЕВНИК ПИТАНИЯ",20,WHITE,true);
         JSONArray list=meals(today());if(list.length()==0)text("Добавь первый продукт или готовое блюдо.",16,MUTED,false);
         for(int i=list.length()-1;i>=0;i--){JSONObject entry=list.optJSONObject(i);if(entry==null)continue;final int index=i;inPanel(PURPLE,()->{text(entry.optString("category")+" • "+entry.optString("name"),18,WHITE,true);JSONArray n=entry.optJSONArray("n");double[] v=new double[4];if(n!=null)for(int k=0;k<4;k++)v[k]=n.optDouble(k,0);text(macroLine(v),14,BLUE,false);button("Удалить запись",MUTED,()->new AlertDialog.Builder(this).setMessage("Удалить эту запись?").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,x)->removeMeal(index)).show());});}
@@ -891,14 +891,14 @@ public class MainActivity extends Activity {
     private double profileValue(EditText f){return Double.parseDouble(f.getText().toString().trim().replace(',','.'));}
     private void showNutritionProfile(){
         page=3;begin();heading("МОЙ ПРОФИЛЬ","Персональный ориентир питания для взрослых");
-        EditText weight=profileNumber("Вес, кг","weight","Например 86"),height=profileNumber("Рост, см","height","Например 178"),age=profileNumber("Возраст, лет","age","Например 42");
+        EditText weight=profileNumber("Вес, кг","weight","Например, 86"),height=profileNumber("Рост, см","height","Например, 178"),age=profileNumber("Возраст, лет","age","Например, 42");
         android.widget.Spinner sex=profileChoice("Пол для расчётной формулы","sex",new String[]{"Мужской","Женский"});
         android.widget.Spinner activity=profileChoice("Уровень активности","activity",new String[]{"Низкая • преимущественно сидя","Лёгкая • регулярные прогулки","Средняя • тренировки 3–5 раз в неделю","Высокая • большие нагрузки"});
         android.widget.Spinner goal=profileChoice("Цель","goal",new String[]{"Поддержание веса","Постепенное снижение веса","Набор массы","Выносливость"});
-        EditText fat=profileNumber("Процент жира, если известен (необязательно)","bodyfat","Например 22");EditText lean=profileNumber("Безжировая масса, кг (необязательно)","lean","Если измерена");EditText muscle=profileNumber("Мышечная масса, кг (необязательно)","muscle","Показание весов");
+        EditText fat=profileNumber("Процент жира, если известен (необязательно)","bodyfat","Например, 22");EditText lean=profileNumber("Безжировая масса, кг (необязательно)","lean","Если измерена");EditText muscle=profileNumber("Мышечная масса, кг (необязательно)","muscle","Показание весов");
         text("Безжировая масса включает мышцы, кости и органы. Мышечная масса — не то же самое. Если известен только вес мышц, расчёт энергии использует рост, вес и возраст.",14,MUTED,false);
         text("Оценка не предназначена для беременности, грудного вскармливания, несовершеннолетних, заболеваний с особыми требованиями к питанию или расстройств пищевого поведения.",14,MUTED,false);
-        button("РАССЧИТАТЬ МОЁ КБЖУ",YELLOW,()->{try{
+        button("РАССЧИТАТЬ МОЮ НОРМУ КБЖУ",YELLOW,()->{try{
             double w=profileValue(weight),h=profileValue(height),a=profileValue(age),bf=fat.getText().toString().trim().isEmpty()?0:profileValue(fat),ff=lean.getText().toString().trim().isEmpty()?0:profileValue(lean),mm=muscle.getText().toString().trim().isEmpty()?0:profileValue(muscle);
             int sx=sex.getSelectedItemPosition(),ac=activity.getSelectedItemPosition(),go=goal.getSelectedItemPosition();
             if(!Double.isFinite(w+h+a+bf+ff+mm)||w<35||w>300||h<125||h>230||a<18||a>90||bf<0||bf>=65||(bf>0&&bf<5)||ff<0||ff>w||(ff>0&&ff<w*.35)||mm<0||mm>w|| (ff>0&&mm>ff))throw new Exception();
@@ -916,10 +916,10 @@ public class MainActivity extends Activity {
         button("К питанию",BLUE,this::showNutrition);
     }
     private void showPersonalMenu(){
-        page=3;begin();heading("ПИТАНИЕ ПОД ТВОЮ ЦЕЛЬ","Пример дневного меню с масштабированием порций");
+        page=3;begin();heading("ПИТАНИЕ ПОД ТВОЮ ЦЕЛЬ","Пример дневного меню с расчётом размера порций");
         int kcal=prefs.getInt("profile_kcal",0);if(kcal<=0){button("Заполнить профиль",YELLOW,this::showNutritionProfile);button("К питанию",BLUE,this::showNutrition);return;}
         inPanel(BLUE,()->{text(kcal+" ккал / день",34,YELLOW,true);text("Белки "+prefs.getInt("profile_protein",0)+" г • Жиры "+prefs.getInt("profile_fat",0)+" г • Углеводы "+prefs.getInt("profile_carb",0)+" г",18,WHITE,true);text("Поддержание: "+prefs.getInt("profile_maintenance",0)+" ккал • покой: "+prefs.getInt("profile_rest",0)+" ккал",14,MUTED,false);});
-        text("Пример, не лечебная диета. Меню приблизительно подбирается под калории; фактические БЖУ ниже могут отличаться от целей.",15,MUTED,false);
+        text("Это пример меню, а не лечебная диета. Меню приблизительно подбирается под калории; фактическое количество белков, жиров и углеводов может отличаться от заданной нормы.",15,MUTED,false);
         String[] categories={"Завтрак","Обед","Ужин","Перекус"};double[] parts={.27,.33,.28,.12};double[] sum=new double[4];
         int variant=prefs.getInt("menu_variant",0);
         for(int i=0;i<categories.length;i++){final String cat=categories[i];java.util.ArrayList<NutritionData.Recipe> matches=new java.util.ArrayList<>();for(NutritionData.Recipe r:NutritionData.RECIPES)if(r.category.equals(cat))matches.add(r);if(matches.isEmpty())continue;
@@ -968,7 +968,7 @@ public class MainActivity extends Activity {
         inPanel(BLUE,()->{text(macroLine(r.totals()),19,YELLOW,true);text("Вес ингредиентов: "+Math.round(r.weight())+" г",15,MUTED,false);text("На 100 г ингредиентов: "+macroLine(NutritionData.scale(r.totals(),100/r.weight())),14,BLUE,false);});
         text("ИНГРЕДИЕНТЫ",20,WHITE,true);for(int i=0;i<r.ids.length;i++)text("• "+NutritionData.FOODS[r.ids[i]].name+" — "+r.grams[i]+" г",16,WHITE,false);
         text("КАК ПРИГОТОВИТЬ",20,WHITE,true);for(int i=0;i<r.steps.length;i++)text((i+1)+". "+r.steps[i],17,WHITE,false);
-        button("＋  Добавить 1 порцию в дневник",YELLOW,()->addMeal(r.name,r.category,r.weight(),r.totals()));
+        button("＋  Добавить одну порцию в дневник",YELLOW,()->addMeal(r.name,r.category,r.weight(),r.totals()));
         button("Рассчитать другую порцию",BLUE,()->portion(r.name,"граммы ингредиентов",r.weight(),r.weight(),r.totals()));
         button("К рецептам",PURPLE,()->showRecipes(r.category));button("К дневнику",MUTED,this::showNutrition);
     }
@@ -976,11 +976,11 @@ public class MainActivity extends Activity {
         page=2; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Пульсометр",28,WHITE,true);
         heart=text(monitor.pulseText(),42,YELLOW,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),16,MUTED,false);
-        button("Найти BLE-пульсометр",BLUE,monitor::scan);
+        button("Найти пульсометр по Bluetooth",BLUE,monitor::scan);
         button("Отключить датчик",PURPLE,monitor::disconnect);
-        text("Устройства с сервисом Heart Rate",17,WHITE,true);
+        text("Устройства со стандартной передачей пульса (Heart Rate)",17,WHITE,true);
         devices=new LinearLayout(this); devices.setOrientation(LinearLayout.VERTICAL); content.addView(devices);
-        text("Надень и активируй датчик. Часы должны поддерживать передачу пульса по BLE. Показания только от реального датчика. Фоновая запись пока не поддерживается.",14,MUTED,false);
+        text("Надень и активируй датчик. Часы должны поддерживать передачу пульса по Bluetooth Low Energy (BLE). Показания поступают только от подключённого датчика. Фоновая запись пока не поддерживается.",14,MUTED,false);
         button("На главную",YELLOW,() -> {monitor.stopScan(); showHome();}); updateHeart();
     }
     private void updateHeart() {

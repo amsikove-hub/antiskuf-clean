@@ -40,7 +40,7 @@ final class HeartMonitor {
     boolean hasConnection(){return ready;}
     String pulseText(){return bpm<0?"— уд/мин":bpm+" уд/мин";}
     List<BluetoothDevice> devices(){return new ArrayList<>(found.values());}
-    String label(BluetoothDevice d){try {String n=d.getName(); return (n==null?"BLE-датчик":n)+" · "+d.getAddress();}catch(SecurityException e){return "BLE-датчик";}}
+    String label(BluetoothDevice d){try {String n=d.getName(); return (n==null?"Датчик Bluetooth":n)+" · "+d.getAddress();}catch(SecurityException e){return "Датчик Bluetooth";}}
     private String[] permissions(){return Build.VERSION.SDK_INT>=31?new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT}:new String[]{Manifest.permission.ACCESS_FINE_LOCATION};}
     private boolean permitted(){for(String p:permissions()) if(activity.checkSelfPermission(p)!=PackageManager.PERMISSION_GRANTED) return false; return true;}
     void afterPermission(){if(permitted()) scan(); else setState("Разрешение Bluetooth (или геолокации на Android 11 и ниже) не предоставлено.");}
@@ -51,12 +51,12 @@ final class HeartMonitor {
         try {
             if(!adapter.isEnabled()){setState("Включи Bluetooth в настройках телефона и повтори поиск.");return;}
             disconnect(); found.clear(); scanner=adapter.getBluetoothLeScanner();
-            if(scanner==null){setState("BLE-поиск недоступен.");return;}
+            if(scanner==null){setState("Поиск датчиков Bluetooth недоступен.");return;}
             ScanFilter filter=new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build();
             ScanSettings settings=new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             scanning=true; scanner.startScan(Collections.singletonList(filter),settings,scanCallback);
             setState("Ищем совместимые датчики…"); main.postDelayed(scanTimeout,15000);
-        } catch(RuntimeException e){stopScan();setState("Не удалось начать Bluetooth-поиск: "+e.getClass().getSimpleName());}
+        } catch(RuntimeException e){stopScan();setState("Не удалось начать поиск по Bluetooth: "+e.getClass().getSimpleName());}
     }
     private final ScanCallback scanCallback=new ScanCallback(){
         @Override public void onScanResult(int type,ScanResult result){main.post(() -> {if(!scanning||closed||result==null)return; BluetoothDevice d=result.getDevice(); if(d!=null && !found.containsKey(d.getAddress())){found.put(d.getAddress(),d);notifyUi();}});}
@@ -75,11 +75,11 @@ final class HeartMonitor {
         @Override public void onConnectionStateChange(BluetoothGatt g,int status,int newState){main.post(() -> {
             if(!active(g))return;
             if(status!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED){fail(g,"Датчик отключён (код "+status+").");return;}
-            if(newState==BluetoothProfile.STATE_CONNECTED){setState("Датчик подключён. Проверяем сервис пульса…");try{if(!g.discoverServices()) fail(g,"Не удалось найти сервисы датчика.");}catch(RuntimeException e){fail(g,"Нет доступа к сервисам датчика.");}}
+            if(newState==BluetoothProfile.STATE_CONNECTED){setState("Датчик подключён. Проверяем передачу пульса…");try{if(!g.discoverServices()) fail(g,"Не удалось обнаружить службы датчика.");}catch(RuntimeException e){fail(g,"Нет доступа к службам датчика.");}}
         });}
         @Override public void onServicesDiscovered(BluetoothGatt g,int status){main.post(() -> {
             if(!active(g))return;
-            if(status!=BluetoothGatt.GATT_SUCCESS){fail(g,"Ошибка чтения сервисов.");return;}
+            if(status!=BluetoothGatt.GATT_SUCCESS){fail(g,"Ошибка чтения служб датчика.");return;}
             try {
                 BluetoothGattService service=g.getService(SERVICE); BluetoothGattCharacteristic c=service==null?null:service.getCharacteristic(MEASURE);
                 BluetoothGattDescriptor d=c==null?null:c.getDescriptor(CCCD);
