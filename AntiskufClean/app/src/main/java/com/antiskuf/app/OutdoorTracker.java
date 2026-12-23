@@ -38,6 +38,7 @@ final class OutdoorTracker implements SensorEventListener,LocationListener {
  @Override public void onSensorChanged(SensorEvent event){if(!active)return;long now=SystemClock.elapsedRealtime();if(usingCounter){double n=event.values[0];if(base>=0&&n>=base&&n-base<200)steps+=(long)(n-base);base=n;}else{steps++;recent.addLast(now);}while(!recent.isEmpty()&&now-recent.peekFirst()>30000)recent.removeFirst();}
  @Override public void onAccuracyChanged(Sensor s,int accuracy){}
  List<Pt> points(){return pts;}
+ Pt preview(){if(lm==null||!permitted(Manifest.permission.ACCESS_FINE_LOCATION))return null;try{Location l=lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);if(l!=null&&l.hasAccuracy()&&l.getAccuracy()<150&&SystemClock.elapsedRealtime()-l.getElapsedRealtimeNanos()/1000000<600000)return new Pt(l.getLatitude(),l.getLongitude(),true);}catch(RuntimeException ignored){}return null;}
  private String pace(double sec){if(!Double.isFinite(sec)||sec<30||sec>3600)return "—";long n=Math.round(sec);return String.format(Locale.ROOT,"%d:%02d",n/60,n%60);}
  private double freshSpeed(){return SystemClock.elapsedRealtime()-lastFix<10000?speed:0;}
  String liveText(long elapsed){long now=SystemClock.elapsedRealtime();while(!recent.isEmpty()&&now-recent.peekFirst()>30000)recent.removeFirst();String cadence="—";if(!usingCounter&&recent.size()>=5){long span=recent.peekLast()-recent.peekFirst();if(span>0&&now-recent.peekLast()<4000)cadence=""+Math.round((recent.size()-1)*60000.0/span);}

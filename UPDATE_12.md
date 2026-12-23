@@ -1,0 +1,2 @@
+# Circular training UI and street map
+Round elapsed and countdown displays in free, guided, run and rest screens. OSM street layer enabled by default on explicit user request, can be disabled. No fallback grid; status and route only when actual GPS/last known position. Zoom controls and retry after network error. Individual JPEG frames optionally used by exercise player, GIF fallback. Device testing still required.

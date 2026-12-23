@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private OutdoorTracker outdoor;
     private TextView outdoorStats,outdoorStatus;
     private RouteView outdoorMap;
+    private TimeRing workoutRing, restRing, guideRing, runRing;
     private boolean outdoorPermissionAsked=false;
     private long freeRestUntil=0;
     private int runPlan=-1,runPhase=0;
@@ -137,7 +138,7 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff121024}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(18)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
-        clock = null; outdoorStats=null;outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
+        clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(BG);
         content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content); setContentView(scroll);
@@ -293,7 +294,7 @@ public class MainActivity extends Activity {
         timerState=text("",16,PURPLE,true);
         heart=text(monitor.pulseText(),30,BLUE,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),15,MUTED,false);
-        clock=text("00:00:00",48,YELLOW,true); clock.setGravity(Gravity.CENTER); updateClock();if(isOutdoorSport())addOutdoorPanel();
+        workoutRing=addRing("ВРЕМЯ ТРЕНИРОВКИ");clock=text("",1,MUTED,false);clock.setVisibility(View.GONE);updateClock();if(isOutdoorSport())addOutdoorPanel();
         text("ГРАФИК ПУЛЬСА • последние замеры",15,BLUE,true); graph=new PulseGraph();content.addView(graph,new LinearLayout.LayoutParams(-1,dp(155)));
         button("Старт / продолжить",YELLOW,() -> {if(started==0){if(!session){outdoor.reset();outdoorPermissionAsked=false;samples.clear();pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;}session=true; started=SystemClock.elapsedRealtime();requestOutdoor();syncOutdoor(); vibrate(START);if(graph!=null)graph.invalidate();} updateClock();});
         button("Пауза",PURPLE,() -> {if(started!=0){accumulated+=SystemClock.elapsedRealtime()-started; started=0;syncOutdoor(); vibrate(new long[]{0,90});} updateClock();});
@@ -308,7 +309,7 @@ public class MainActivity extends Activity {
     }
     private void updateClock() {
         if(clock==null) return;
-        clock.setText(formatTime(elapsed()));
+        clock.setText(formatTime(elapsed()));if(workoutRing!=null)workoutRing.setTime(formatTime(elapsed()),(elapsed()%60000)/60000f,started!=0?"В ДВИЖЕНИИ":"ПАУЗА / СТАРТ",started!=0);
         if(timerState!=null) timerState.setText(started!=0?"● ТРЕНИРОВКА ИДЁТ":session?"Ⅱ ПАУЗА":"ГОТОВ К СТАРТУ");
     }
     private void finishTraining(){
@@ -345,7 +346,7 @@ public class MainActivity extends Activity {
     private void updateFreeRest(){
         long left=freeRestUntil-SystemClock.elapsedRealtime();
         if(freeRestUntil>0&&left<=0){freeRestUntil=0;restBell();speak("Отдых завершён.");Toast.makeText(this,"Отдых завершён",Toast.LENGTH_SHORT).show();}
-        if(freeRestLabel!=null)freeRestLabel.setText(freeRestUntil>0?formatTime(Math.max(0,left+999)):"ГОТОВ К ОТДЫХУ");
+        if(freeRestLabel!=null)freeRestLabel.setText(freeRestUntil>0?formatTime(Math.max(0,left+999)):"ГОТОВ К ОТДЫХУ");if(restRing!=null)restRing.setTime(freeRestUntil>0?formatTime(Math.max(0,left+999)):"00:00",freeRestUntil>0?Math.min(1f,Math.max(0,left)/(prefs.getInt("default_rest",60)*1000f)):0f,freeRestUntil>0?"ОСТАЛОСЬ":"ГОТОВ К ОТДЫХУ",freeRestUntil>0);
     }
     private void beginFreeRest(int sec){
         if(runPlan>=0){showRunActive();return;}if(guidedPlan>=0){showGuide();return;}
@@ -359,7 +360,7 @@ public class MainActivity extends Activity {
         inPanel(PURPLE,()->{
             text("ОТДЫХ • ЗВУКОВОЙ СИГНАЛ",18,BLUE,true);
             if(runPlan>=0){button("К интервалам бега",YELLOW,this::showRunActive);return;}if(guidedPlan>=0){button("К таймеру активной программы",YELLOW,this::showGuide);return;}
-            freeRestLabel=text("",38,YELLOW,true);freeRestLabel.setGravity(Gravity.CENTER);
+            restRing=addRing("ОТДЫХ");freeRestLabel=text("",1,MUTED,false);freeRestLabel.setVisibility(View.GONE);
             button("Начать отдых",YELLOW,()->chooseRest(true));
             button("+30 секунд",BLUE,()->{if(freeRestUntil>0)freeRestUntil+=30000;else beginFreeRest(30);updateFreeRest();});
             button("Пропустить / отменить отдых",MUTED,()->{freeRestUntil=0;updateFreeRest();});
@@ -389,7 +390,7 @@ public class MainActivity extends Activity {
     private String runPhaseName(){return runPhase==0?"РАЗМИНКА • шаг":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • шаг":runIsWork()?"ЛЁГКИЙ БЕГ":"ВОССТАНОВЛЕНИЕ • шаг";}
     private void showRunActive(){
         if(runPlan<0){showRunning();return;}page=8;begin();heading(runNames[runPlan],"Интервал "+(runPhase+1)+" / "+runTimes[runPlan].length);
-        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runClock=text("",46,YELLOW,true);runClock.setGravity(Gravity.CENTER);addOutdoorPanel();
+        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runRing=addRing("БЕГОВОЙ ИНТЕРВАЛ");runClock=text("",1,MUTED,false);runClock.setVisibility(View.GONE);addOutdoorPanel();
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
         ExerciseMedia.Item item=ExerciseMedia.find(runIsWork()?"Бег":"Ходьба");addMotion(item,220);muscleText(item);
         button(runPaused>0?"Продолжить":"Пауза",PURPLE,()->{long now=SystemClock.elapsedRealtime();if(runPaused>0){runPhaseEnd=now+runPaused;runPaused=0;started=now;requestOutdoor();}else{runPaused=Math.max(1,runPhaseEnd-now);if(started!=0)accumulated+=now-started;started=0;}syncOutdoor();showRunActive();});
@@ -398,7 +399,7 @@ public class MainActivity extends Activity {
         button("Завершить и сохранить",YELLOW,this::finishRun);
         button("На главную",MUTED,this::showHome);renderRun();
     }
-    private void renderRun(){if(runClock!=null&&runPlan>=0)runClock.setText(formatTime(Math.max(0,(runPaused>0?runPaused:runPhaseEnd-SystemClock.elapsedRealtime())+999)));}
+    private void renderRun(){if(runClock!=null&&runPlan>=0){long ms=Math.max(0,(runPaused>0?runPaused:runPhaseEnd-SystemClock.elapsedRealtime())+999);runClock.setText(formatTime(ms));if(runRing!=null)runRing.setTime(formatTime(ms),Math.min(1f,ms/(1000f*runTimes[runPlan][runPhase])),runPaused>0?"ПАУЗА":runPhaseName(),runPaused==0);}}
     private void updateRun(){if(runPlan<0)return;if(runPaused==0&&SystemClock.elapsedRealtime()>=runPhaseEnd){nextRun();return;}renderRun();}
     private void nextRun(){
         if(runPlan<0)return;boolean paused=runPaused>0;long now=SystemClock.elapsedRealtime();if(!runIsWork())restBell();else vibrate(new long[]{0,250,120,250});
@@ -436,6 +437,12 @@ public class MainActivity extends Activity {
         }catch(Exception ex){Toast.makeText(this,"Проверь данные. Rockport рассчитан для возраста 30–69 лет.",Toast.LENGTH_LONG).show();}});
         button("Назад",BLUE,this::showFitness);
     }
+    private boolean streetsEnabled(){return prefs.getBoolean("street_map_v12",true);}
+    private TimeRing addRing(String title){TimeRing v=new TimeRing(this,title);content.addView(v,new LinearLayout.LayoutParams(-1,dp(250)));return v;}
+    private void mapControls(RouteView v){
+        LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        String[] labels={"−","Весь маршрут","+"};for(int i=0;i<3;i++){final int index=i;Button b=new Button(this);b.setText(labels[i]);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackground(shape(SURFACE,BLUE));row.addView(b,new LinearLayout.LayoutParams(0,dp(48),i==1?2:1));b.setOnClickListener(x->{if(index==1)v.fit();else v.zoom(index==0?-1:1);});}
+    }
     private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.equals("Лыжи");}
     private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions();}}
     private void syncOutdoor(){
@@ -443,7 +450,7 @@ public class MainActivity extends Activity {
         if(active)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));
         if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());
-        if(outdoorMap!=null)outdoorMap.setRoute(outdoor.points());
+        if(outdoorMap!=null){outdoorMap.setRoute(outdoor.points());if(outdoor.points().isEmpty())outdoorMap.setPreview(outdoor.preview());}
     }
     private void addOutdoorPanel(){
         inPanel(BLUE,()->{
@@ -451,18 +458,18 @@ public class MainActivity extends Activity {
             outdoorStats=text(outdoor.liveText(elapsed()),20,YELLOW,true);
             outdoorStatus=text(outdoor.status(),13,MUTED,false);
             button("Разрешения GPS и шагомера",BLUE,()->outdoor.requestPermissions());
-            outdoorMap=new RouteView(this,prefs.getBoolean("street_map",false));content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(280)));outdoorMap.setRoute(outdoor.points());
-            button(prefs.getBoolean("street_map",false)?"Скрыть уличную карту":"Показать уличную карту",PURPLE,()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();}));
-            text("GPS и шагомер работают при открытой тренировке. Экран остаётся включён. При сворачивании занятие ставится на паузу.",13,MUTED,false);
+            text("КАРТА МАРШРУТА",19,WHITE,true);outdoorMap=new RouteView(this,streetsEnabled());content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(340)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);
+            button(streetsEnabled()?"Карта улиц: ВКЛ":"Карта улиц: ВЫКЛ",PURPLE,()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();}));
+            text("Карта улиц загружается через интернет (OpenStreetMap); запросы тайлов раскрывают область карты и IP серверу. Трек хранится на телефоне. При сворачивании тренировка приостанавливается.",13,MUTED,false);
         });
     }
     private void toggleStreetMap(Runnable refresh){
-        if(prefs.getBoolean("street_map",false)){prefs.edit().putBoolean("street_map",false).apply();refresh.run();return;}
-        new AlertDialog.Builder(this).setTitle("Уличная карта OpenStreetMap").setMessage("Для загрузки карты нужен интернет. Сервер OpenStreetMap получает запросы участков карты и IP-адрес. Сам трек и история сохраняются на телефоне. Без интернета остаётся схема маршрута.").setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,x)->{prefs.edit().putBoolean("street_map",true).apply();refresh.run();}).show();
+        if(streetsEnabled()){prefs.edit().putBoolean("street_map_v12",false).apply();refresh.run();return;}
+        new AlertDialog.Builder(this).setTitle("Уличная карта OpenStreetMap").setMessage("Для загрузки карты нужен интернет. Сервер OpenStreetMap получает запросы участков карты и IP-адрес. Сам трек и история сохраняются на телефоне. Без интернета остаётся схема маршрута.").setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,x)->{prefs.edit().putBoolean("street_map_v12",true).apply();refresh.run();}).show();
     }
     private void addOutdoorSummary(JSONObject data){
         text(OutdoorTracker.summary(data),19,YELLOW,true);
-        RouteView v=new RouteView(this,prefs.getBoolean("street_map",false));content.addView(v,new LinearLayout.LayoutParams(-1,dp(290)));v.setRoute(OutdoorTracker.readPoints(data.optJSONArray("route")));
+        RouteView v=new RouteView(this,streetsEnabled());content.addView(v,new LinearLayout.LayoutParams(-1,dp(340)));v.setRoute(OutdoorTracker.readPoints(data.optJSONArray("route")));mapControls(v);
     }
     private void showSavedRoute(JSONObject item){
         page=3;begin();heading(item.optString("sport"),"Сохранённый маршрут");JSONObject data=item.optJSONObject("outdoor");if(data!=null)addOutdoorSummary(data);
@@ -587,7 +594,7 @@ public class MainActivity extends Activity {
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
         guideTitle=text(guidedRest?"ОТДЫХ • дальше "+currentExercise():currentExercise(),26,YELLOW,true);
         if(!guidedRest){ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());addMotion(item,260);muscleText(item);if(item!=null){text("✓ "+item.good,15,0xff9bf8c2,false);text("✕ "+item.bad,15,0xffff8290,false);}}
-        guideClock=text("",44,YELLOW,true);guideClock.setGravity(Gravity.CENTER);
+        guideRing=addRing("ПОДХОД / ОТДЫХ");guideClock=text("",1,MUTED,false);guideClock.setVisibility(View.GONE);
         if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Цель удержания, секунд":"Повторения • укажи фактическое число",15,MUTED,false);
             LinearLayout counts=new LinearLayout(this);counts.setGravity(Gravity.CENTER);content.addView(counts);Button minus=new Button(this);minus.setText("−");counts.addView(minus);TextView value=new TextView(this);value.setTextColor(WHITE);value.setTextSize(34);value.setGravity(Gravity.CENTER);value.setText(""+guidedReps);counts.addView(value,new LinearLayout.LayoutParams(0,-2,1));Button plus=new Button(this);plus.setText("+");counts.addView(plus);
             minus.setOnClickListener(v->{guidedReps=Math.max(0,guidedReps-1);value.setText(""+guidedReps);});plus.setOnClickListener(v->{guidedReps=Math.min(300,guidedReps+1);value.setText(""+guidedReps);});
@@ -610,6 +617,7 @@ public class MainActivity extends Activity {
         if(guidedPlan<0)return;long now=SystemClock.elapsedRealtime();
         if(guidedRest&&now>=restUntil){guidedRest=false;guidedRunning=false;restUntil=0;restBell();speak("Отдых завершён. Следующий подход.");if(page==7)showGuide();return;}
         if(guideClock==null||page!=7)return;
+        if(guideRing!=null){long ms=guidedRest?Math.max(0,restUntil-now+999):guidedRunning?now-stepStarted:0;guideRing.setTime(formatTime(ms),guidedRest?Math.min(1f,ms/(guidedRestSeconds*1000f)):guidedRunning?(ms%60000)/60000f:0f,guidedRest?"ОТДЫХ":guidedRunning?"ПОДХОД":"ГОТОВ?",guidedRest||guidedRunning);}
         if(guidedRest){guideClock.setText(formatTime(Math.max(0,restUntil-now+999)));guideAction.setText("Пропустить отдых");}
         else if(guidedRunning){guideClock.setText(formatTime(now-stepStarted));guideAction.setText("Подход выполнен");}
         else{guideClock.setText("ГОТОВ?");guideAction.setText("Начать подход");}
