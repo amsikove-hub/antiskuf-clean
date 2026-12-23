@@ -90,12 +90,16 @@ public class MainActivity extends Activity {
     private boolean voiceReady=false;
     private int guidedPlan=-1,guidedStep=0,guidedSet=0,guidedReps=0,guidedSetsDone=0,guidedRepsDone=0,guidedRestSeconds=60;
     private long restUntil=0, stepStarted=0;
+    private int circuitRounds=3,circuitRest=150,guideRestActual=60;
+    private int[] circuitTargets=null;
+    private JSONArray guideLog=new JSONArray();
+    private final TextView[] outdoorValues=new TextView[6];
     private boolean guidedRunning=false, guidedRest=false;
     private TextView guideClock, guideTitle;
     private Button guideAction;
-    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"}};
-    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело"};
-    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25}};
+    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"}};
+    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая • Продвинутый воркаут"};
+    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12}};
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
@@ -117,7 +121,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         outdoor=new OutdoorTracker(this);if(state!=null)outdoor.restore(state);
         voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;});
-        if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");}
+        if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");circuitRounds=state.getInt("circuitRounds",3);circuitRest=state.getInt("circuitRest",150);guideRestActual=state.getInt("guideRestActual",guidedRestSeconds);circuitTargets=state.getIntArray("circuitTargets");try{guideLog=new JSONArray(state.getString("guideLog","[]"));}catch(Exception ignored){}}
         monitor = new HeartMonitor(this, this::updateHeart);
         if(state!=null){freeRestUntil=state.getLong("freeRestUntil");runPlan=state.getInt("runPlan",-1);runPhase=state.getInt("runPhase");runPhaseEnd=state.getLong("runPhaseEnd");runPaused=state.getLong("runPaused");}
         if(runPlan>=0)showRunActive();else if(guidedPlan>=0)showGuide();else if(state==null && packReady()) showSplash(); else showHome();
@@ -133,14 +137,14 @@ public class MainActivity extends Activity {
         if(isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0)runPaused=Math.max(1,runPhaseEnd-now);}
         super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);
+        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);out.putInt("circuitRounds",circuitRounds);out.putInt("circuitRest",circuitRest);out.putInt("guideRestActual",guideRestActual);out.putIntArray("circuitTargets",circuitTargets);out.putString("guideLog",guideLog.toString());
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int border) {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff080f24}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(13)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
-        clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
+        clock = null; workoutRing=null;restRing=null;guideRing=null;runRing=null;outdoorStats=null;java.util.Arrays.fill(outdoorValues,null);outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
         shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07132d,0xff060914,0xff250a36}));Bitmap lightning=assetBitmap("personal/lightning.jpg");if(lightning!=null)shell.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(),lightning));homeNav=false;
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(10),dp(8),dp(10),dp(12));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(shell);
@@ -249,6 +253,7 @@ public class MainActivity extends Activity {
         sportTile("Сноуборд","Равновесие","motion/snow.jpg",MAGENTA,()->showSport("Сноуборд"));
         sportTile("Фитнес","Все группы мышц","motion/push.jpg",BLUE,()->showSport("Фитнес"));
         sportTile("Восстановление","Лёгкое движение","motion/recovery.jpg",PURPLE,()->showSport("Восстановление"));
+        button("КРУГОВОЙ ВОРКАУТ • турник + брусья",YELLOW,()->prepareGuide(3));
         compactRow(new String[]{"Свободные турники / брусья","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
     }
     private void showSport(String name){
@@ -284,6 +289,7 @@ public class MainActivity extends Activity {
     private void showExerciseCategory(String category){
         page=3;begin();heading("КАТАЛОГ УПРАЖНЕНИЙ","Турник • брусья • ноги • корпус • кардио");
         for(String cat:new String[]{"Все","Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"})button(cat,cat.equals(category)?YELLOW:BLUE,()->showExerciseCategory(cat));
+        if(category.equals("Турник")||category.equals("Брусья")||category.equals("Отжимания"))button("КРУГОВАЯ ТРЕНИРОВКА",YELLOW,()->prepareGuide(3));
         for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(!category.equals("Все")&&!category.equals(item.category))continue;inPanel(BLUE,()->{
             text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
             if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){thumb.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
@@ -316,7 +322,7 @@ public class MainActivity extends Activity {
     }
     private JSONArray history(){try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}}
     private void saveHistory(long duration){
-        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport())item.put("outdoor",outdoor.snapshot(duration));if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);prefs.edit().putInt("workout_count",number).apply();next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++)next.put(previous.getJSONObject(i));prefs.edit().putString("history",next.toString()).apply();}catch(Exception ignored){}
+        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport())item.put("outdoor",outdoor.snapshot(duration));if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);item.put("exercise_log",guideLog);if(guidedPlan>=3){item.put("rounds",guidedSet);item.put("planned_rounds",circuitRounds);}}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);prefs.edit().putInt("workout_count",number).apply();next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++)next.put(previous.getJSONObject(i));prefs.edit().putString("history",next.toString()).apply();}catch(Exception ignored){}
     }
     private void addLatestAchievement(){
         JSONObject j=history().optJSONObject(0);if(j!=null)addAchievement(j);
@@ -363,7 +369,7 @@ public class MainActivity extends Activity {
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
-        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
+        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);if(item.has("rounds"))text("Круги: "+item.optInt("rounds")+" / "+item.optInt("planned_rounds"),15,YELLOW,true);if(item.has("exercise_log"))button("Все подходы и повторения",BLUE,()->showSetLog(item));button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
         button("На главную",YELLOW,this::showHome);
     }
     private class PulseGraph extends View{
@@ -373,7 +379,7 @@ public class MainActivity extends Activity {
     private void showTimer() {
         if(runPlan>=0){showRunActive();return;}if(guidedPlan>=0){showGuide();return;}
         page=3; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text(sport,30,WHITE,true);
-        ExerciseMedia.Item activeSport=ExerciseMedia.find(sport);if(activeSport!=null){addMotion(activeSport,220);muscleText(activeSport);}
+        ExerciseMedia.Item activeSport=ExerciseMedia.find(sport);if(activeSport!=null&&!isOutdoorSport()){addMotion(activeSport,220);muscleText(activeSport);}
         timerState=text("",16,PURPLE,true);
         heart=text(monitor.pulseText(),30,BLUE,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),15,MUTED,false);
@@ -460,6 +466,7 @@ public class MainActivity extends Activity {
         text("Каденс — суммарное число шагов обеих ног в минуту. Универсальной нормы 180 нет.",15,BLUE,false);
         button("Посчитать каденс вручную",BLUE,()->{EditText f=new EditText(this);f.setInputType(InputType.TYPE_CLASS_NUMBER);f.setHint("Шагов обеими ногами за 30 секунд");new AlertDialog.Builder(this).setTitle("Каденс").setView(f).setNegativeButton("Отмена",null).setPositiveButton("Рассчитать",(d,x)->{try{int n=Integer.parseInt(f.getText().toString());if(n<1||n>150)throw new Exception();prefs.edit().putInt("cadence",n*2).apply();showRunning();}catch(Exception ex){Toast.makeText(this,"Проверь число шагов",Toast.LENGTH_SHORT).show();}}).show();});
         if(prefs.contains("cadence"))text("Последний ручной замер: "+prefs.getInt("cadence",0)+" шаг/мин",19,YELLOW,true);
+        button("СВОБОДНЫЙ БЕГ • GPS И КАРТА",YELLOW,()->showSport("Бег"));
         button("Специальные беговые упражнения",YELLOW,()->showExerciseCategory("Беговые"));
         for(int p=0;p<3;p++){final int id=p;inPanel(BLUE,()->{text(runNames[id],23,WHITE,true);text(id==0?"25 мин • 5 × (1 мин бег + 2 мин шаг)":id==1?"25 мин • 5 разминка + 15 бег + 5 заминка":"24 мин • 4 × (2 мин бег + 90 сек шаг), разминка и заминка",15,BLUE,false);button("Начать программу",YELLOW,()->startRun(id));});}
         text("Все интервалы в комфортном темпе, не спринт. При боли, головокружении или необычной одышке прекрати занятие.",14,MUTED,false);
@@ -526,13 +533,14 @@ public class MainActivity extends Activity {
     private String runPhaseName(){if(skiPlan())return runPhase==0?"РАЗМИНКА • лёгкий ход":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • лёгкий ход":runIsWork()?(runPlan==4?"КОНЬКОВЫЙ ХОД":runPlan==3?"КЛАССИЧЕСКИЙ ХОД":"РАБОЧИЙ ОТРЕЗОК"):"ВОССТАНОВЛЕНИЕ • лёгкий ход";return runPhase==0?"РАЗМИНКА • шаг":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • шаг":runIsWork()?"ЛЁГКИЙ БЕГ":"ВОССТАНОВЛЕНИЕ • шаг";}
     private void showRunActive(){
         if(runPlan<0){showRunning();return;}page=8;begin();heading(runNames[runPlan],"Интервал "+(runPhase+1)+" / "+runTimes[runPlan].length);
-        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runRing=addRing(skiPlan()?"ЛЫЖНЫЙ ИНТЕРВАЛ":"БЕГОВОЙ ИНТЕРВАЛ");runClock=text("",1,MUTED,false);runClock.setVisibility(View.GONE);addOutdoorPanel();
-        heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
-        ExerciseMedia.Item item=ExerciseMedia.find(skiPlan()?(runPlan==4?"Коньковый ход":"Лыжи"):(runIsWork()?"Бег":"Ходьба"));addMotion(item,220);muscleText(item);
+        text(runPhaseName(),20,runIsWork()?YELLOW:BLUE,true);runRing=addRing(skiPlan()?"ЛЫЖНЫЙ ИНТЕРВАЛ":"БЕГОВОЙ ИНТЕРВАЛ");runClock=text("",1,MUTED,false);runClock.setVisibility(View.GONE);
+        heart=text(monitor.pulseText(),23,BLUE,true);heartStatus=text(monitor.status(),12,MUTED,false);
         button(runPaused>0?"Продолжить":"Пауза",PURPLE,()->{long now=SystemClock.elapsedRealtime();if(runPaused>0){runPhaseEnd=now+runPaused;runPaused=0;started=now;requestOutdoor();}else{runPaused=Math.max(1,runPhaseEnd-now);if(started!=0)accumulated+=now-started;started=0;}syncOutdoor();showRunActive();});
         if(!runIsWork())button("Продлить отдых на 30 секунд",BLUE,()->{if(runPaused>0)runPaused+=30000;else runPhaseEnd+=30000;updateRun();});
         button("Следующий интервал",BLUE,this::nextRun);
         button("Завершить и сохранить",YELLOW,this::finishRun);
+        addOutdoorPanel();
+        ExerciseMedia.Item item=ExerciseMedia.find(skiPlan()?(runPlan==4?"Коньковый ход":"Лыжи"):(runIsWork()?"Бег":"Ходьба"));if(item!=null)button("Техника движения",BLUE,()->showExercise(item));
         button("На главную",MUTED,this::showHome);renderRun();
     }
     private void renderRun(){if(runClock!=null&&runPlan>=0){long ms=Math.max(0,(runPaused>0?runPaused:runPhaseEnd-SystemClock.elapsedRealtime())+999);runClock.setText(formatTime(ms));if(runRing!=null)runRing.setTime(formatTime(ms),Math.min(1f,ms/(1000f*runTimes[runPlan][runPhase])),runPaused>0?"ПАУЗА":runPhaseName(),runPaused==0);}}
@@ -584,19 +592,22 @@ public class MainActivity extends Activity {
     private void syncOutdoor(){
         if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();if(active)outdoor.start();else outdoor.stop();
         if(active)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));
+        if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));String[] values=outdoor.liveText(elapsed()).split("\\n");for(int i=0;i<Math.min(values.length,outdoorValues.length);i++){if(outdoorValues[i]!=null){int colon=values[i].indexOf(": ");outdoorValues[i].setText(colon>=0?values[i].substring(colon+2):values[i]);}}
         if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());
         if(outdoorMap!=null){outdoorMap.setRoute(outdoor.points());if(outdoor.points().isEmpty())outdoorMap.setPreview(outdoor.preview());}
     }
     private void addOutdoorPanel(){
         inPanel(BLUE,()->{
-            text("GPS • ШАГИ • ТЕМП",19,BLUE,true);
-            outdoorStats=text(outdoor.liveText(elapsed()),20,YELLOW,true);
-            outdoorStatus=text(outdoor.status(),13,MUTED,false);
-            button("Разрешения GPS и шагомера",BLUE,()->outdoor.requestPermissions());
-            text("КАРТА МАРШРУТА",19,WHITE,true);outdoorMap=new RouteView(this,streetsEnabled());content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(340)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);
-            button(streetsEnabled()?"Карта улиц: ВКЛ":"Карта улиц: ВЫКЛ",PURPLE,()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();}));
-            text("Карта улиц загружается через интернет (OpenStreetMap); запросы тайлов раскрывают область карты и IP серверу. Трек хранится на телефоне. При сворачивании тренировка приостанавливается.",13,MUTED,false);
+            String[] labels={"ДИСТАНЦИЯ","ШАГИ","СКОРОСТЬ","ТЕМП","СРЕДНИЙ ТЕМП","КАДЕНС"};
+            for(int j=0;j<3;j++){LinearLayout row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));for(int k=0;k<2;k++){int i=j*2+k;LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setPadding(dp(9),dp(6),dp(5),dp(6));cell.setBackground(shape(0xff101b31,i%2==0?BLUE:PURPLE));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(cell,lp);
+                TextView label=new TextView(this);label.setText(labels[i]);label.setTextSize(11);label.setTextColor(MUTED);cell.addView(label);
+                TextView value=new TextView(this);value.setText("—");value.setTextSize(19);value.setTextColor(i==0?YELLOW:WHITE);value.setTypeface(Typeface.DEFAULT_BOLD);cell.addView(value);outdoorValues[i]=value;
+            }}
+            text("МОЙ МАРШРУТ",18,WHITE,true);
+            outdoorMap=new RouteView(this,streetsEnabled());outdoorMap.setBackground(shape(0xff101b31,BLUE));outdoorMap.setClipToOutline(true);content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(300)));outdoorMap.setRoute(outdoor.points());outdoorMap.setPreview(outdoor.preview());mapControls(outdoorMap);
+            outdoorStatus=text(outdoor.status(),12,MUTED,false);
+            compactRow(new String[]{"GPS / шагомер",streetsEnabled()?"Карта: вкл":"Карта: выкл"},new Runnable[]{()->outdoor.requestPermissions(),()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();})});
+            text("Карта улиц загружается внутри приложения через интернет; трек сохраняется на телефоне. При сворачивании — пауза.",12,MUTED,false);
         });
     }
     private void toggleStreetMap(Runnable refresh){
@@ -704,7 +715,7 @@ public class MainActivity extends Activity {
         page=3;begin();heading("ГОТОВЫЕ ТРЕНИРОВКИ","Выбери программу и выполняй шаг за шагом");
         if(guidedPlan>=0){button("Продолжить текущую программу",YELLOW,this::showGuide);}
         for(int i=0;i<guideNames.length;i++){final int id=i;inPanel(i==1?MAGENTA:BLUE,()->{
-            text(guideNames[id],25,WHITE,true);text(id==0?"Начальный уровень • 2 подхода":id==1?"Подготовленный уровень • 3 подхода":"Средний уровень • 2 подхода",15,BLUE,true);
+            text(guideNames[id],25,WHITE,true);text(id>=3?"КРУГОВОЙ КОМПЛЕКС • настрой повторения и отдых":id==0?"Начальный уровень • 2 подхода":id==1?"Подготовленный уровень • 3 подхода":"Средний уровень • 2 подхода",15,BLUE,true);
             for(int j=0;j<guidePlans[id].length;j++)text(guidePlans[id][j]+" • "+guideTargets[id][j]+(guidePlans[id][j].equals("Планка")?" сек":" повт."),16,WHITE,false);
             button("Открыть программу",YELLOW,()->prepareGuide(id));
         });}
@@ -714,18 +725,43 @@ public class MainActivity extends Activity {
     private void prepareGuide(int id){
         if(guidedPlan>=0){showGuide();return;}
         if(session){new AlertDialog.Builder(this).setMessage("Сначала заверши активную свободную тренировку.").setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}
+        if(id>=3){prepareCircuit(id);return;}
         page=3;begin();heading(guideNames[id],"Подготовка • разминка 5–10 минут");
         text("Количество подходов: "+(id==1?3:2)+" на упражнение",18,WHITE,true);
         text("Целевые повторения можно менять во время занятия. Для подтягиваний и брусьев используй опору или помощь при необходимости.",16,MUTED,false);
         EditText rest=new EditText(this);rest.setInputType(InputType.TYPE_CLASS_NUMBER);rest.setText(""+prefs.getInt("default_rest",60));rest.setHint("Отдых, секунд");content.addView(rest);text("Отдых между подходами, секунд (30–300)",14,BLUE,false);
-        button("Начать после разминки",YELLOW,()->{try{int seconds=Integer.parseInt(rest.getText().toString());if(seconds<30||seconds>300)throw new Exception();freeRestUntil=0;guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=seconds;guidedRest=false;guidedRunning=false;guidedReps=guideTargets[id][0];sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем тренировку. "+guidePlans[id][0]);showGuide();}catch(Exception e){Toast.makeText(this,"Укажи отдых от 30 до 300 секунд",Toast.LENGTH_SHORT).show();}});
+        button("Начать после разминки",YELLOW,()->{try{int seconds=Integer.parseInt(rest.getText().toString());if(seconds<30||seconds>300)throw new Exception();guideLog=new JSONArray();circuitTargets=null;guideRestActual=seconds;freeRestUntil=0;guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=seconds;guidedRest=false;guidedRunning=false;guidedReps=guideTargets[id][0];sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем тренировку. "+guidePlans[id][0]);showGuide();}catch(Exception e){Toast.makeText(this,"Укажи отдых от 30 до 300 секунд",Toast.LENGTH_SHORT).show();}});
         button("Назад",BLUE,this::showGuidePlans);
     }
-    private int guideSetTarget(){return guidedPlan==1?3:2;}
+    private EditText circuitField(String label,int value){text(label,15,BLUE,true);EditText v=new EditText(this);v.setTextColor(WHITE);v.setInputType(InputType.TYPE_CLASS_NUMBER);v.setText(""+value);content.addView(v);return v;}
+    private int circuitNumber(EditText v,int low,int high){int n=Integer.parseInt(v.getText().toString());if(n<low||n>high)throw new IllegalArgumentException();return n;}
+    private void prepareCircuit(int id){
+        page=3;begin();heading(guideNames[id],"Разминка 5–10 минут • одна станция за другой");
+        text("Подбирай посильные повторения, оставляя 2–3 в запасе. При боли, необычной одышке или головокружении остановись.",15,WHITE,false);
+        EditText rounds=circuitField("Кругов (1–5)",id==3?3:2);
+        EditText rest=circuitField("Отдых между упражнениями, сек (30–300)",75);
+        EditText between=circuitField("Отдых между кругами, сек (60–600)",150);
+        EditText[] targets=new EditText[guidePlans[id].length];
+        if(id==3){
+            EditText pull=circuitField("Максимум чистых подтягиваний (пример 15)",15);
+            EditText dip=circuitField("Максимум на брусьях (пример 20)",20);
+            button("Подобрать рабочие повторения • 60% от максимума",BLUE,()->{try{int a=circuitNumber(pull,1,100),b=circuitNumber(dip,1,150);targets[0].setText(""+Math.max(1,(int)Math.floor(a*.6)));targets[1].setText(""+Math.max(1,(int)Math.floor(b*.6)));}catch(Exception ex){Toast.makeText(this,"Укажи реальные максимумы",Toast.LENGTH_SHORT).show();}});
+        }
+        for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+" • повторения",guideTargets[id][i]);
+        button("НАЧАТЬ КРУГОВУЮ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
+            int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);int[] t=new int[targets.length];for(int i=0;i<t.length;i++)t[i]=circuitNumber(targets[i],1,100);
+            if(session||guidedPlan>=0){showTimer();return;}
+            circuitRounds=n;circuitRest=c;circuitTargets=t;guideLog=new JSONArray();guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=s;guideRestActual=s;guidedRest=false;guidedRunning=false;guidedReps=t[0];freeRestUntil=0;restUntil=0;sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Первый круг. "+currentExercise());showGuide();
+        }catch(Exception ex){Toast.makeText(this,"Проверь числа: круги 1–5, отдых в указанных пределах, повторения 1–100",Toast.LENGTH_LONG).show();}});
+        button("Назад",BLUE,this::showGuidePlans);
+    }
+    private void showSetLog(JSONObject item){page=3;begin();heading("ДНЕВНИК ПОДХОДОВ",item.optString("sport"));JSONArray log=item.optJSONArray("exercise_log");if(log!=null)for(int i=0;i<log.length();i++){JSONObject set=log.optJSONObject(i);if(set!=null)text((item.has("rounds")?"Круг ":"Подход ")+set.optInt("round")+" • "+set.optString("exercise")+" — "+set.optInt("count")+" "+set.optString("unit"),17,WHITE,false);}button("К дневнику",YELLOW,this::showHistory);}
+    private int guideSetTarget(){return guidedPlan>=3?circuitRounds:guidedPlan==1?3:2;}
+    private int guideTarget(){return guidedPlan>=3&&circuitTargets!=null?circuitTargets[guidedStep]:guideTargets[guidedPlan][guidedStep];}
     private String currentExercise(){return guidePlans[guidedPlan][guidedStep];}
     private void showGuide(){
         if(guidedPlan<0){showGuidePlans();return;}
-        page=7;begin();heading(guideNames[guidedPlan],"УПРАЖНЕНИЕ "+(guidedStep+1)+" / "+guidePlans[guidedPlan].length+" • ПОДХОД "+(guidedSet+1)+" / "+guideSetTarget());
+        page=7;begin();heading(guideNames[guidedPlan],"УПРАЖНЕНИЕ "+(guidedStep+1)+" / "+guidePlans[guidedPlan].length+(guidedPlan>=3?" • КРУГ ":" • ПОДХОД ")+(guidedSet+1)+" / "+guideSetTarget());
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(guidePlans[guidedPlan].length*guideSetTarget());progress.setProgress(guidedSetsDone);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
         guideTitle=text(guidedRest?"ОТДЫХ • дальше "+currentExercise():currentExercise(),26,YELLOW,true);
@@ -744,16 +780,18 @@ public class MainActivity extends Activity {
         if(guidedPlan<0)return;
         if(guidedRest){guidedRest=false;guidedRunning=false;restUntil=0;speak("Следующий подход. "+currentExercise());showGuide();return;}
         if(!guidedRunning){guidedRunning=true;stepStarted=SystemClock.elapsedRealtime();vibrate(START);speak(currentExercise()+". Начали.");updateGuide();return;}
-        guidedSetsDone++;if(!currentExercise().equals("Планка"))guidedRepsDone+=guidedReps;guidedSet++;
-        guidedRunning=false;vibrate(new long[]{0,160,100,160});if(guidedSet>=guideSetTarget()){guidedSet=0;guidedStep++;}
-        if(guidedStep>=guidePlans[guidedPlan].length){finishGuide();return;}
-        guidedReps=guideTargets[guidedPlan][guidedStep];guidedRest=true;restUntil=SystemClock.elapsedRealtime()+guidedRestSeconds*1000L;speak("Отдых. "+guidedRestSeconds+" секунд.");showGuide();
+        try{JSONObject set=new JSONObject();set.put("exercise",currentExercise());set.put("count",guidedReps);set.put("unit",currentExercise().equals("Планка")?"сек":"повт.");set.put("round",guidedSet+1);guideLog.put(set);}catch(Exception ignored){}
+        guidedSetsDone++;if(!currentExercise().equals("Планка"))guidedRepsDone+=guidedReps;
+        guidedRunning=false;vibrate(new long[]{0,160,100,160});guideRestActual=guidedRestSeconds;
+        if(guidedPlan>=3){guidedStep++;if(guidedStep>=guidePlans[guidedPlan].length){guidedStep=0;guidedSet++;guideRestActual=circuitRest;}if(guidedSet>=guideSetTarget()){finishGuide();return;}}
+        else{guidedSet++;if(guidedSet>=guideSetTarget()){guidedSet=0;guidedStep++;}if(guidedStep>=guidePlans[guidedPlan].length){finishGuide();return;}}
+        guidedReps=guideTarget();guidedRest=true;restUntil=SystemClock.elapsedRealtime()+guideRestActual*1000L;speak("Отдых. "+guideRestActual+" секунд.");showGuide();
     }
     private void updateGuide(){
         if(guidedPlan<0)return;long now=SystemClock.elapsedRealtime();
         if(guidedRest&&now>=restUntil){guidedRest=false;guidedRunning=false;restUntil=0;restBell();speak("Отдых завершён. Следующий подход.");if(page==7)showGuide();return;}
         if(guideClock==null||page!=7)return;
-        if(guideRing!=null){long ms=guidedRest?Math.max(0,restUntil-now+999):guidedRunning?now-stepStarted:0;guideRing.setTime(formatTime(ms),guidedRest?Math.min(1f,ms/(guidedRestSeconds*1000f)):guidedRunning?(ms%60000)/60000f:0f,guidedRest?"ОТДЫХ":guidedRunning?"ПОДХОД":"ГОТОВ?",guidedRest||guidedRunning);}
+        if(guideRing!=null){long ms=guidedRest?Math.max(0,restUntil-now+999):guidedRunning?now-stepStarted:0;guideRing.setTime(formatTime(ms),guidedRest?Math.min(1f,ms/(guideRestActual*1000f)):guidedRunning?(ms%60000)/60000f:0f,guidedRest?"ОТДЫХ":guidedRunning?"ПОДХОД":"ГОТОВ?",guidedRest||guidedRunning);}
         if(guidedRest){guideClock.setText(formatTime(Math.max(0,restUntil-now+999)));guideAction.setText("Пропустить отдых");}
         else if(guidedRunning){guideClock.setText(formatTime(now-stepStarted));guideAction.setText("Подход выполнен");}
         else{guideClock.setText("ГОТОВ?");guideAction.setText("Начать подход");}

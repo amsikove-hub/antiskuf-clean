@@ -1,0 +1,1 @@
+Three true circuit programs with station and round rest, editable repetition targets, optional separate max-based 60% starting estimate, exercise-by-exercise actual logs, prior guided programs preserved. 16 additional catalog entries. Embedded existing OSM map with compact live outdoor metrics. Approved home unchanged.
