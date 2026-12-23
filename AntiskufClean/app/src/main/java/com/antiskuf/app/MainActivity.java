@@ -467,11 +467,27 @@ public class MainActivity extends Activity {
         text(distance>0&&gpsTime>0?"Средний темп GPS-занятий: "+WorkoutLogic.pace(gpsTime/distance)+" мин/км":"Темп: нет GPS-данных",16,WHITE,false);
         text(pulseCount>0?"Среднее из средних пульсов занятий: "+Math.round((double)pulseSum/pulseCount)+" уд/мин":"Пульс: нет записанных данных",15,MUTED,false);
         if(maxPulse>0)text("Максимум датчика: "+maxPulse+" уд/мин",15,MUTED,false);
+        if(gpsTime>0&&distance>0)text(String.format(Locale.ROOT,"Средняя скорость GPS: %.1f км/ч",distance*3600/gpsTime),16,WHITE,false);
+        int ready=recoveryState();text("Восстановление: "+(ready<0?"ещё не отмечено":CoachData.recoveryLabel(ready)),15,YELLOW,true);
+        if(latest!=null){JSONObject o=latest.optJSONObject("outdoor");if(o!=null){int cad=ski?o.optInt("manual_ski_cadence",0):o.optBoolean("step")?RunMetrics.averageCadence(o.optLong("steps"),latest.optLong("duration")):0;
+        text(cad>0?"Последний каденс: "+cad+(ski?" циклов/мин • ручной замер":" шаг/мин • среднее по времени занятия"):"Каденс: нет записанных данных",15,WHITE,false);}}
+        addPulseZoneSummary(latest,()->showSportLab(ski,days));
         text("ПРЕДЫДУЩИЕ "+days+" ДНЕЙ",17,BLUE,true);
         text(previousCount+" занятий • "+formatTime(previous)+" • "+String.format(Locale.ROOT,"%.2f км GPS",previousDistance/1000),15,WHITE,false);
         if(latest!=null){JSONObject last=latest;button("Последняя тренировка • "+last.optString("sport"),BLUE,()->{if(last.optJSONObject("outdoor")!=null)showSavedRoute(last);else showAchievement(last);});}
         text("Пропуски датчиков не считаются нулевым пульсом или каденсом. Темп относится только к занятиям с GPS-дистанцией.",13,MUTED,false);
         compactRow(new String[]{"Совет тренера","Рекорды"},new Runnable[]{()->showOutdoorCoach(ski),this::showRecords});softenNewScreen();
+    }
+    private void addPulseZoneSummary(JSONObject latest,Runnable back){
+        int max=prefs.getInt("lab_hrmax",0);text("ПУЛЬСОВЫЕ ЗОНЫ • последняя тренировка",17,BLUE,true);
+        button(max>=100&&max<=240?"Настроить ЧССмакс: "+max:"Указать известную ЧССмакс",BLUE,()->{EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_NUMBER);if(max>=100&&max<=240)input.setText(""+max);new AlertDialog.Builder(this).setTitle("Известная максимальная ЧСС").setMessage("Введи ранее известное или рекомендованное специалистом значение. Не выполняй максимальный тест специально.").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,x)->{try{int n=Integer.parseInt(input.getText().toString());if(n<100||n>240)throw new IllegalArgumentException();prefs.edit().putInt("lab_hrmax",n).apply();back.run();}catch(Exception e){Toast.makeText(this,"Проверь значение ЧССмакс",Toast.LENGTH_SHORT).show();}}).show();});
+        if(max<100||max>240){text("Без известной ЧССмакс зоны не рассчитываются.",13,MUTED,false);return;}
+        JSONArray data=latest==null?null:latest.optJSONArray("recent_pulse_samples");int[] count=new int[6];int total=0;
+        if(data!=null)for(int i=0;i<Math.min(120,data.length());i++){int zone=RunMetrics.pulseZone(data.optInt(i),max);if(zone>=0){count[zone]++;total++;}}
+        if(total==0){text("Нет сохранённых измерений для зон. Появятся после новой тренировки с датчиком.",13,MUTED,false);return;}
+        String[] labels={"Ниже 50%","Зона 1 • 50–59%","Зона 2 • 60–69%","Зона 3 • 70–79%","Зона 4 • 80–89%","Зона 5 • от 90%"};
+        for(int i=0;i<6;i++)if(count[i]>0)text(labels[i]+" • "+count[i]+" из "+total+" измерений",15,WHITE,false);
+        text("Распределение последних до 120 записанных измерений, не время в зонах за всю тренировку. Зоны ориентировочные, не назначение интенсивности.",13,MUTED,false);
     }
     private void showOutdoorCoach(){showOutdoorCoach(false);}
     private void showOutdoorCoach(boolean ski){
@@ -699,7 +715,7 @@ public class MainActivity extends Activity {
     }
     private JSONArray history(){try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}}
     private boolean saveHistory(long duration){
-        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport()){JSONObject data=outdoor.snapshot(duration);if(sport.startsWith("Лыжи")&&skiCadence>0)data.put("manual_ski_cadence",skiCadence);item.put("outdoor",data);}if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);item.put("exercise_log",guideLog);if(guidedPlan>=3){item.put("rounds",guidedSetsDone/guidePlans[guidedPlan].length);item.put("planned_rounds",circuitRounds);}}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++){JSONObject old=previous.optJSONObject(i);if(old!=null)next.put(old);}if(prefs.edit().putInt("workout_count",number).putString("history",next.toString()).commit())return true;}catch(Exception ignored){}Toast.makeText(this,"Не удалось сохранить тренировку. Повтори попытку.",Toast.LENGTH_LONG).show();return false;
+        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(!samples.isEmpty()){JSONArray recentPulse=new JSONArray();for(int sample:samples)if(sample>=20&&sample<=250)recentPulse.put(sample);item.put("recent_pulse_samples",recentPulse);}if(isOutdoorSport()){JSONObject data=outdoor.snapshot(duration);if(sport.startsWith("Лыжи")&&skiCadence>0)data.put("manual_ski_cadence",skiCadence);item.put("outdoor",data);}if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);item.put("exercise_log",guideLog);if(guidedPlan>=3){item.put("rounds",guidedSetsDone/guidePlans[guidedPlan].length);item.put("planned_rounds",circuitRounds);}}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++){JSONObject old=previous.optJSONObject(i);if(old!=null)next.put(old);}if(prefs.edit().putInt("workout_count",number).putString("history",next.toString()).commit())return true;}catch(Exception ignored){}Toast.makeText(this,"Не удалось сохранить тренировку. Повтори попытку.",Toast.LENGTH_LONG).show();return false;
     }
     private void addLatestAchievement(){
         JSONObject j=history().optJSONObject(0);if(j!=null)addAchievement(j);

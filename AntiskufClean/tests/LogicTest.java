@@ -36,6 +36,8 @@ final class LogicTest {
   check(CoachData.reduceToday(0,0,0,120L*60000,80L*60000,3,3),"volume flag");
   check(!CoachData.reduceToday(0,0,0,120L*60000,20L*60000,3,1),"not enough baseline");
   RepCounter counter=new RepCounter(110,155);long t=0;for(double a:new double[]{170,90,170})for(int i=0;i<8;i++){counter.accept(a,t);t+=100;}check(counter.count()==1,"full rep");counter.lost();for(int i=0;i<8;i++){counter.accept(90,t);t+=100;}for(int i=0;i<8;i++){counter.accept(170,t);t+=100;}check(counter.count()==1,"no incomplete rep after tracking lost");near(RepCounter.angle(0,1,0,0,1,0),90);
+  check(RunMetrics.averageCadence(1800,600000)==180&&RunMetrics.averageCadence(0,600000)==0,"session cadence");
+  check(RunMetrics.pulseZone(100,200)==1&&RunMetrics.pulseZone(140,200)==3&&RunMetrics.pulseZone(180,200)==5&&RunMetrics.pulseZone(120,0)==-1,"zone thresholds");
   System.out.println("PASS: "+checks+" assertions");
  }
 }
