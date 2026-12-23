@@ -377,24 +377,40 @@ public class MainActivity extends Activity {
     }
     private String mediaStatus;
     private static final int ASK_BY_VOICE=3101;
+    private StringBuilder assistantSpeech;
+    private int splashGeneration;
     private void askByVoice(){
+        if(voice!=null)voice.stop();
         Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
         intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Привет! Задай свой вопрос.");
         try {startActivityForResult(intent,ASK_BY_VOICE);}
         catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"Распознавание речи недоступно. Введи вопрос вручную.",Toast.LENGTH_LONG).show();}
     }
     private void showAssistant(){showAssistantQuestion("");}
     private void showAssistantQuestion(String question){
-        page=3;begin();heading("ПОМОЩНИК АНТИСКУФА","Советы по тренировкам • работает без интернета");
+        if(voice!=null)voice.stop();
+        page=3;begin();catalogToolbar(this::showHome);heading("ИИ-ПОМОЩНИК","Голос и текст • спортивный режим");
+        text("Привет! Задавай вопросы голосом или текстом.",17,WHITE,true);
         text("Помощник определяет тему по правилам и похожим фразам. Советы основаны на дневнике и справочнике. Медицинские вопросы обсуди с врачом.",14,MUTED,false);
         dailyCoachCard();
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
-        button("Задать вопрос голосом",BLUE,this::askByVoice);
+        button("🎙 ЗАДАТЬ ВОПРОС ГОЛОСОМ",BLUE,this::askByVoice);
+        final boolean autoVoice=prefs.getBoolean("assistant_auto_voice",true);
+        compactRow(new String[]{autoVoice?"Голос: включён":"Голос: выключен","Остановить голос"},new Runnable[]{()->{prefs.edit().putBoolean("assistant_auto_voice",!autoVoice).apply();showAssistantQuestion("");},()->{if(voice!=null)voice.stop();}});
         text("Речь распознаёт системный сервис Android. Он может использовать интернет.",13,MUTED,false);
-        if(!question.trim().isEmpty())addAssistantAnswer(question);
+        if(!question.trim().isEmpty()){
+            assistantSpeech=new StringBuilder();
+            addAssistantAnswer(question);
+            String fullAnswer=assistantSpeech.toString().trim();assistantSpeech=null;
+            if(!fullAnswer.isEmpty()){
+                button("🔊 Повторить весь ответ",BLUE,()->speakAssistant(fullAnswer));
+                if(autoVoice)speakAssistant(fullAnswer);
+            }
+        }
         compactRow(new String[]{"Спорт-аналитика","Анализ фото"},new Runnable[]{()->showSportLab(false,7),this::showBodyCoach});
         button("ЖИВОЙ ТРЕНЕР • камера",YELLOW,()->{if(session||guidedPlan>=0){new AlertDialog.Builder(this).setMessage("Сначала заверши активную тренировку. Камера пока работает в отдельном режиме.").setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}startActivity(new Intent(this,LiveCoachActivity.class));});
         button("Фотодневник • до и после",BLUE,this::showPhotoDiary);
@@ -559,10 +575,11 @@ public class MainActivity extends Activity {
     }
     private void answerText(String message,int size,int color,boolean bold){
         text(message,size,color,bold);
-        if(message.length()>25)button("Озвучить",BLUE,()->{
-            if(voiceReady)voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"answer");
-            else Toast.makeText(this,"Русский голос недоступен",Toast.LENGTH_SHORT).show();
-        });
+        if(assistantSpeech!=null)assistantSpeech.append(message).append("\n");
+    }
+    private void speakAssistant(String message){
+        if(voice==null||!voiceReady){Toast.makeText(this,"Русский голос недоступен. Ответ доступен текстом.",Toast.LENGTH_SHORT).show();return;}
+        voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"assistant-"+SystemClock.elapsedRealtime());
     }
     private void showTrainingTip(){
         if(guidedPlan<0)return;ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());String advice=guidedRest?"Отдыхай, пока дыхание не восстановится. Не торопись начинать следующий подход.":item==null?"Двигайся спокойно, оставляй 2–3 повторения в запасе.":item.good+"\n\nИзбегай: "+item.bad;
@@ -704,7 +721,7 @@ public class MainActivity extends Activity {
         button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
     }
-    private boolean hasExerciseMotion(ExerciseMedia.Item item){return assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg");}
+    private boolean hasExerciseMotion(ExerciseMedia.Item item){return assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg");}
     private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
     private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
     private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
@@ -1292,7 +1309,8 @@ public class MainActivity extends Activity {
         if(request==ASK_BY_VOICE){
             if(result!=RESULT_OK || data==null)return;
             java.util.List<String> results=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
-            if(results!=null&&!results.isEmpty()&&results.get(0)!=null)showAssistantQuestion(results.get(0).trim());
+            if(results!=null&&!results.isEmpty()&&results.get(0)!=null&&!results.get(0).trim().isEmpty())showAssistantQuestion(results.get(0).trim());
+            else Toast.makeText(this,"Не удалось распознать вопрос. Попробуй ещё раз.",Toast.LENGTH_SHORT).show();
             return;
         }
         if(request==EXPORT_CARD){Bitmap card=pendingCard;boolean share=pendingCardShare;pendingCard=null;pendingCardShare=false;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&card!=null){try{writeCard(data.getData(),card);Toast.makeText(this,"Карточка сохранена",Toast.LENGTH_SHORT).show();if(share)shareCard(data.getData());}catch(Exception e){Toast.makeText(this,"Не удалось сохранить карточку",Toast.LENGTH_LONG).show();}}return;}
@@ -1354,11 +1372,18 @@ public class MainActivity extends Activity {
     }
     private void showSplash(){
         page=5;begin();heading("Фитнес 40+","");
-        ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,-2));
-        button("Войти в АНТИСКУФ",YELLOW,this::showHome);
-        final Bitmap[] frames=new Bitmap[9];for(int i=0;i<9;i++)frames[i]=localBitmap("splash"+i+".jpg");
-        if(frames[0]==null){showHome();return;}
-        image.setImageBitmap(frames[0]);handler.postDelayed(new Runnable(){int index=1;public void run(){if(page!=5||isFinishing())return;if(index<9){if(frames[index]!=null)image.setImageBitmap(frames[index]);index++;handler.postDelayed(this,240);}else handler.postDelayed(()->{if(page==5&&!isFinishing())showHome();},600);}},240);
+        final int request=++splashGeneration;
+        final ExerciseMedia.Item push=ExerciseMedia.find("Отжимания");
+        if(push!=null&&hasExerciseMotion(push)){
+            ExerciseMedia.Player player=new ExerciseMedia.Player(this,push.id);
+            content.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
+        }else{
+            Bitmap still=localBitmap("splash0.jpg");
+            if(still==null){showHome();return;}
+            ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageBitmap(still);content.addView(image,new LinearLayout.LayoutParams(-1,-2));
+        }
+        button("Войти в АНТИСКУФ",YELLOW,()->{splashGeneration++;showHome();});
+        handler.postDelayed(()->{if(page==5&&request==splashGeneration&&!isFinishing()&&!isDestroyed())showHome();},3200);
     }
     private void speak(String message){if(voice!=null&&voiceReady&&prefs.getBoolean("guide_voice",true))voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"guide"+SystemClock.elapsedRealtime());}
     private void showGymFitness(boolean fitness,int requested){
