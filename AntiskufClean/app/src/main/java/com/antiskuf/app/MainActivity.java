@@ -409,14 +409,83 @@ public class MainActivity extends Activity {
         for(int i=0;i<habits.length;i++){final String key=dayData("habit"+i);boolean checked=prefs.getBoolean(key,false);button((checked?"✓ ":"○ ")+habits[i],checked?YELLOW:BLUE,()->{prefs.edit().putBoolean(key,!checked).apply();showHabits();});}
         text("Отметки хранятся на телефоне. При зависимости безопасный отказ от алкоголя может потребовать врача.",14,MUTED,false);button("На главную",YELLOW,this::showHome);
     }
+    private static final String[] NUT_KEYS={"kcal","protein","fat","carb"};
+    private static final String[] NUT_LABELS={"Ккал","Белки, г","Жиры, г","Углеводы, г"};
+    private double[] nutritionTotals(String day){
+        double[] n=new double[4];for(int i=0;i<4;i++){try{n[i]=Double.parseDouble(prefs.getString("nut_"+NUT_KEYS[i]+"_"+day,"0"));}catch(Exception ignored){}n[i]+=prefs.getInt(NUT_KEYS[i]+"_"+day,0);}return n;
+    }
+    private String nutFmt(double v){return String.format(Locale.ROOT,"%.1f",v).replaceAll("\\.0$","");}
+    private String macroLine(double[] v){return Math.round(v[0])+" ккал   •   Б "+nutFmt(v[1])+"   Ж "+nutFmt(v[2])+"   У "+nutFmt(v[3])+" г";}
+    private JSONArray meals(String day){try{return new JSONArray(prefs.getString("meals_"+day,"[]"));}catch(Exception e){return new JSONArray();}}
+    private void addMeal(String name,String category,double grams,double[] v){
+        try{String day=today();JSONArray a=meals(day);JSONObject row=new JSONObject();row.put("name",name);row.put("category",category);row.put("grams",grams);JSONArray n=new JSONArray();for(double x:v)n.put(x);row.put("n",n);a.put(row);
+            SharedPreferences.Editor e=prefs.edit().putString("meals_"+day,a.toString());for(int i=0;i<4;i++){String k="nut_"+NUT_KEYS[i]+"_"+day;double old=Double.parseDouble(prefs.getString(k,"0"));e.putString(k,Double.toString(old+v[i]));}e.apply();
+            Toast.makeText(this,"Добавлено в дневник",Toast.LENGTH_SHORT).show();showNutrition();
+        }catch(Exception e){Toast.makeText(this,"Не удалось сохранить",Toast.LENGTH_SHORT).show();}
+    }
     private void showNutrition(){
-        page=3;begin();heading("Питание","Ручной дневник КБЖУ за "+today());
-        String[] keys={"kcal","protein","fat","carb"},labels={"Калории, ккал","Белки, г","Жиры, г","Углеводы, г"};for(int i=0;i<4;i++)text(labels[i]+": "+prefs.getInt(dayData(keys[i]),0),22,i==0?YELLOW:WHITE,true);
-        button("Добавить приём пищи",BLUE,()->{
-            LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),dp(8));EditText[] fields=new EditText[4];for(int i=0;i<4;i++){fields[i]=new EditText(this);fields[i].setHint(labels[i]);fields[i].setInputType(InputType.TYPE_CLASS_NUMBER);form.addView(fields[i]);}
-            new AlertDialog.Builder(this).setTitle("Добавить значения с этикетки").setView(form).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,x)->{try{int[] vals=new int[4];for(int i=0;i<4;i++){String val=fields[i].getText().toString();vals[i]=val.isEmpty()?0:Integer.parseInt(val);if(vals[i]>100000)throw new IllegalArgumentException();}SharedPreferences.Editor edit=prefs.edit();for(int i=0;i<4;i++)edit.putInt(dayData(keys[i]),prefs.getInt(dayData(keys[i]),0)+vals[i]);edit.apply();showNutrition();}catch(Exception e){Toast.makeText(this,"Проверь введённые числа",Toast.LENGTH_SHORT).show();}}).show();
-        });button("Сбросить дневник за сегодня",MUTED,()->new AlertDialog.Builder(this).setMessage("Удалить сегодняшние значения?").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,x)->{SharedPreferences.Editor ed=prefs.edit();for(String key:keys)ed.remove(dayData(key));ed.apply();showNutrition();}).show());
-        text("Это учёт введённых значений, не медицинская рекомендация.",14,MUTED,false);button("На главную",YELLOW,this::showHome);
+        page=3;begin();heading("ПИТАНИЕ • КБЖУ","Топливо для твоей тренировки");
+        double[] totals=nutritionTotals(today());int goal=prefs.getInt("nutrition_goal",0);
+        inPanel(BLUE,()->{text("СЕГОДНЯ",16,BLUE,true);text(Math.round(totals[0])+" ккал"+(goal>0?" / "+goal:""),35,YELLOW,true);
+            if(goal>0){ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(goal);p.setProgress((int)Math.min(goal,totals[0]));p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(12)));}
+            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row);for(int i=1;i<4;i++){TextView t=new TextView(this);t.setText(NUT_LABELS[i]+"\n"+nutFmt(totals[i]));t.setTextColor(i==1?BLUE:i==2?PURPLE:YELLOW);t.setTextSize(16);t.setGravity(Gravity.CENTER);row.addView(t,new LinearLayout.LayoutParams(0,dp(66),1));}
+            button(goal>0?"Изменить дневную цель":"Указать свою цель калорий",MUTED,this::setNutritionGoal);
+        });
+        button("🍳  РЕЦЕПТЫ • ЧТО ПРИГОТОВИТЬ",YELLOW,()->showRecipes("Все"));
+        button("＋  Продукты • рассчитать порцию",BLUE,this::showFoodCatalog);
+        button("＋  Ввести КБЖУ с упаковки",PURPLE,this::manualMeal);
+        text("ДНЕВНИК ПИТАНИЯ",20,WHITE,true);
+        JSONArray list=meals(today());if(list.length()==0)text("Добавь первый продукт или готовое блюдо.",16,MUTED,false);
+        for(int i=list.length()-1;i>=0;i--){JSONObject entry=list.optJSONObject(i);if(entry==null)continue;final int index=i;inPanel(PURPLE,()->{text(entry.optString("category")+" • "+entry.optString("name"),18,WHITE,true);JSONArray n=entry.optJSONArray("n");double[] v=new double[4];if(n!=null)for(int k=0;k<4;k++)v[k]=n.optDouble(k,0);text(macroLine(v),14,BLUE,false);button("Удалить запись",MUTED,()->new AlertDialog.Builder(this).setMessage("Удалить эту запись?").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,x)->removeMeal(index)).show());});}
+        text("КБЖУ ориентировочные: вес съедобной части, указано сырое или готовое состояние. Сверяй с упаковкой. Цель задаёшь самостоятельно.",14,MUTED,false);
+        button("На главную",YELLOW,this::showHome);
+    }
+    private void removeMeal(int index){
+        String day=today();JSONArray old=meals(day);JSONObject item=old.optJSONObject(index);if(item==null)return;JSONArray n=item.optJSONArray("n");JSONArray next=new JSONArray();for(int i=0;i<old.length();i++)if(i!=index)next.put(old.opt(i));SharedPreferences.Editor ed=prefs.edit().putString("meals_"+day,next.toString());
+        for(int k=0;k<4;k++){String key="nut_"+NUT_KEYS[k]+"_"+day;double value=Double.parseDouble(prefs.getString(key,"0"));ed.putString(key,Double.toString(Math.max(0,value-(n==null?0:n.optDouble(k,0)))));}ed.apply();showNutrition();
+    }
+    private void setNutritionGoal(){
+        EditText field=new EditText(this);field.setInputType(InputType.TYPE_CLASS_NUMBER);field.setHint("0 — без цели");field.setText(""+prefs.getInt("nutrition_goal",0));
+        new AlertDialog.Builder(this).setTitle("Твоя дневная цель, ккал").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,x)->{try{int v=Integer.parseInt(field.getText().toString());if(v<0||v>20000)throw new Exception();prefs.edit().putInt("nutrition_goal",v).apply();showNutrition();}catch(Exception e){Toast.makeText(this,"Введи корректное значение",Toast.LENGTH_SHORT).show();}}).show();
+    }
+    private String mealCategory(int i){return new String[]{"Завтрак","Обед","Ужин","Перекус"}[i];}
+    private void manualMeal(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(8));EditText name=new EditText(this);name.setHint("Название продукта или блюда");form.addView(name);
+        android.widget.Spinner type=new android.widget.Spinner(this);type.setAdapter(new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Завтрак","Обед","Ужин","Перекус"}));form.addView(type);
+        EditText[] fields=new EditText[4];for(int i=0;i<4;i++){fields[i]=new EditText(this);fields[i].setHint(NUT_LABELS[i]+" за съеденную порцию");fields[i].setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);form.addView(fields[i]);}
+        new AlertDialog.Builder(this).setTitle("Ввести вручную").setView(form).setNegativeButton("Отмена",null).setPositiveButton("Добавить",(d,x)->{try{double[] vals=new double[4];for(int i=0;i<4;i++){String s=fields[i].getText().toString().replace(',','.');vals[i]=s.isEmpty()?0:Double.parseDouble(s);if(!Double.isFinite(vals[i])||vals[i]<0||vals[i]>100000)throw new Exception();}String label=name.getText().toString().trim();addMeal(label.isEmpty()?"Продукт":label,mealCategory(type.getSelectedItemPosition()),0,vals);}catch(Exception e){Toast.makeText(this,"Проверь введённые значения",Toast.LENGTH_SHORT).show();}}).show();
+    }
+    private void portion(String name,String label,double defaultAmount,double unit,double[] reference){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(8));
+        EditText amount=new EditText(this);amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setHint(label);amount.setText(nutFmt(defaultAmount));form.addView(amount);
+        android.widget.Spinner type=new android.widget.Spinner(this);type.setAdapter(new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Завтрак","Обед","Ужин","Перекус"}));form.addView(type);
+        TextView preview=new TextView(this);preview.setTextColor(YELLOW);preview.setTextSize(17);form.addView(preview);
+        Runnable calc=()->{try{double a=Double.parseDouble(amount.getText().toString().replace(',','.'));double[] vals=NutritionData.scale(reference,a/unit);preview.setText(a>0&&a<=10000?macroLine(vals):"Укажи количество");}catch(Exception e){preview.setText("Укажи количество");}};
+        amount.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){calc.run();}public void afterTextChanged(android.text.Editable e){}});calc.run();
+        new AlertDialog.Builder(this).setTitle(name+" • "+label).setView(form).setNegativeButton("Отмена",null).setPositiveButton("В дневник",(d,x)->{try{double a=Double.parseDouble(amount.getText().toString().replace(',','.'));if(!Double.isFinite(a)||a<=0||a>10000)throw new Exception();addMeal(name,mealCategory(type.getSelectedItemPosition()),a,NutritionData.scale(reference,a/unit));}catch(Exception e){Toast.makeText(this,"Укажи корректный вес",Toast.LENGTH_SHORT).show();}}).show();
+    }
+    private void showFoodCatalog(){
+        page=3;begin();heading("Каталог продуктов","КБЖУ на 100 г • расчёт по весу");
+        EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Поиск: яйца, курица, рыба…");search.setTextColor(WHITE);search.setHintTextColor(MUTED);content.addView(search);
+        LinearLayout results=new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);content.addView(results);LinearLayout outer=content;
+        Runnable render=()->{results.removeAllViews();content=results;String query=search.getText().toString().trim().toLowerCase(new Locale("ru"));for(NutritionData.Food f:NutritionData.FOODS){if(!f.name.toLowerCase(new Locale("ru")).contains(query))continue;inPanel(BLUE,()->{text(f.name,19,WHITE,true);text(macroLine(f.n),14,MUTED,false);button("Рассчитать порцию",BLUE,()->portion(f.name,"граммы",100,100,f.n));});}content=outer;};
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render.run();}public void afterTextChanged(android.text.Editable e){}});render.run();button("К дневнику питания",YELLOW,this::showNutrition);
+    }
+    private void showRecipes(String filter){
+        page=3;begin();heading("РЕЦЕПТЫ","Простые блюда • КБЖУ рассчитаны по ингредиентам");
+        for(String cat:new String[]{"Все","Завтрак","Обед","Ужин","Перекус"})button(cat,cat.equals(filter)?YELLOW:BLUE,()->showRecipes(cat));
+        for(NutritionData.Recipe r:NutritionData.RECIPES){if(!filter.equals("Все")&&!r.category.equals(filter))continue;inPanel(PURPLE,()->{FoodArt art=new FoodArt(this,r.art);content.addView(art,new LinearLayout.LayoutParams(-1,dp(155)));text(r.category+" • "+r.minutes+" мин",14,BLUE,true);text(r.name,22,WHITE,true);text(macroLine(r.totals()),16,YELLOW,true);button("Рецепт и порция",BLUE,()->showRecipe(r));});}
+        button("К дневнику питания",YELLOW,this::showNutrition);
+    }
+    private void showRecipe(NutritionData.Recipe r){
+        page=3;begin();heading(r.name,r.category+" • "+r.minutes+" мин • 1 порция");
+        content.addView(new FoodArt(this,r.art),new LinearLayout.LayoutParams(-1,dp(210)));
+        inPanel(BLUE,()->{text(macroLine(r.totals()),19,YELLOW,true);text("Вес ингредиентов: "+Math.round(r.weight())+" г",15,MUTED,false);});
+        text("ИНГРЕДИЕНТЫ",20,WHITE,true);for(int i=0;i<r.ids.length;i++)text("• "+NutritionData.FOODS[r.ids[i]].name+" — "+r.grams[i]+" г",16,WHITE,false);
+        text("КАК ПРИГОТОВИТЬ",20,WHITE,true);for(int i=0;i<r.steps.length;i++)text((i+1)+". "+r.steps[i],17,WHITE,false);
+        button("＋  Добавить 1 порцию в дневник",YELLOW,()->addMeal(r.name,r.category,r.weight(),r.totals()));
+        button("Рассчитать другую порцию",BLUE,()->portion(r.name,"граммы ингредиентов",r.weight(),r.weight(),r.totals()));
+        button("К рецептам",PURPLE,()->showRecipes(r.category));button("К дневнику",MUTED,this::showNutrition);
     }
     private void showHeart() {
         page=2; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Пульсометр",28,WHITE,true);

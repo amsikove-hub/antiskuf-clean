@@ -1,0 +1,2 @@
+# ANTISKUF 0.6
+Combined 0.5 personal assets and exercise animation, BLE, workout history, habits, nutrition. 28 foods, 12 recipes with offline original vector illustrations, ingredient-based approximate nutrition, portion calculator, category diary, editable daily calorie target. Previous manual totals retained. Values are typical estimates, not individually verified lab data; compare product labels. Recipe images are illustrations, not photos. GPS, watch-specific protocols, permanent signing, full photoreal exercise animation still pending.
