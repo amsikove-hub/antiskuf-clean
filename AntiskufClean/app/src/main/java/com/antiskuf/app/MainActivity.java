@@ -871,11 +871,21 @@ public class MainActivity extends Activity {
         for(int i=0;i<categories.length;i++){final String cat=categories[i];final int count=categoryCount(cat);sportTile(cat,count+" • в каталоге","motion/"+photos[i]+".jpg",i%2==0?BLUE:PURPLE,()->showExerciseCategory(cat,()->showExerciseIndex(parent),0));}
         button("КАРТА МЫШЦ",YELLOW,this::showMuscleMap);
         button("Все упражнения",BLUE,()->showExerciseCategory("Все",()->showExerciseIndex(parent),0));
-        button("Только с анимацией",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
+        button("Все 3D-анимации",PURPLE,()->showExerciseCategory("Анимации",()->showExerciseIndex(parent),0));
         navBar(1);
     }
-    private boolean hasExerciseMotion(ExerciseMedia.Item item){return item!=null&&(assetExists("approved_motion/"+item.id+"/0.jpg")||assetExists("photo_motion/"+item.id+"/0.jpg")||assetExists("verified_motion/"+item.id+"/0.jpg")||assetExists("original_smooth/"+item.id+"/0.jpg")||assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif")||assetExists("frames/"+item.id+"/0.jpg"));}
-    private boolean inCategory(ExerciseMedia.Item item,String category){return "Все".equals(category)||("Анимации".equals(category)?hasExerciseMotion(item):category.equals(item.category));}
+    private boolean hasPhotoMotion(ExerciseMedia.Item item){
+        if(item==null)return false;
+        if(assetExists("motion/"+item.id+".gif"))return true;
+        for(String base:ExerciseMedia.Player.DIRS){
+            String path=base+"/"+item.id+"/";
+            if(assetExists(path+"0.jpg")&&assetExists(path+"1.jpg"))return true;
+        }
+        return false;
+    }
+    private boolean inCategory(ExerciseMedia.Item item,String category){
+        return "Все".equals(category)||"Анимации".equals(category)||category.equals(item.category);
+    }
     private int categoryCount(String category){int count=0;for(ExerciseMedia.Item item:ExerciseMedia.ITEMS)if(inCategory(item,category))count++;return count;}
     private void showExerciseCategory(String category){showExerciseCategory(category,this::showExercises,0);}
     private void showExerciseCategory(String category,Runnable parent,int scrollY){
@@ -886,7 +896,7 @@ public class MainActivity extends Activity {
                 text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
                 Runnable open=()->{int position=current.getScrollY();showExercise(item,()->showExerciseCategory(category,parent,position));};
                 if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);thumb.setContentDescription("Открыть упражнение: "+item.name);thumb.setOnClickListener(v->open.run());content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
-                button(hasExerciseMotion(item)?"▶ Анимация, техника и мышцы":"Техника и мышцы",PURPLE,open);
+                button("▶ 3D • "+item.name,PURPLE,open);
             });
         }
         if(category.equals("Турник")||category.equals("Брусья")||category.equals("Отжимания"))button("КРУГОВАЯ ТРЕНИРОВКА",YELLOW,()->prepareGuide(3));
@@ -898,10 +908,76 @@ public class MainActivity extends Activity {
     }
     private void addMotion(ExerciseMedia.Item item,int height){
         if(item==null)return;
-        if(!hasExerciseMotion(item)){
-            if(assetExists("motion/"+item.id+".jpg")){
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        content.addView(box,new LinearLayout.LayoutParams(-1,-2));
+        boolean photos=hasPhotoMotion(item)||assetExists("motion/"+item.id+".jpg")||assetExists("frames/"+item.id+"/0.jpg");
+        showPlayer(box,item,height,false,photos);
+    }
+    private void showPlayer(LinearLayout box,ExerciseMedia.Item item,int height,boolean photo,boolean available){
+        LinearLayout parent=content;
+        box.removeAllViews();
+        content=box;
+        try{
+            if(available)compactRow(new String[]{photo?"3D":"✓ 3D",photo?"✓ Фото":"Фото"},new Runnable[]{
+                ()->{if(photo)showPlayer(box,item,height,false,true);},
+                ()->{if(!photo)showPlayer(box,item,height,true,true);}
+            });
+            if(photo){photoMotion(item,height);return;}
+            android.widget.SeekBar bar=new android.widget.SeekBar(this);
+            bar.setContentDescription("Фаза упражнения");
+            bar.setMax(1000);
+            CoachView model=new CoachView(this,item.id,bar,()->{
+                if(!box.isAttachedToWindow())return;
+                if(available)showPlayer(box,item,height,true,true);
+                else{
+                    box.removeAllViews();
+                    TextView warning=heroLabel("3D недоступно на этом устройстве. Ниже — разбор техники.",16,WHITE,false);
+                    box.addView(warning);
+                }
+            });
+            box.addView(model,new LinearLayout.LayoutParams(-1,dp(height)));
+            TextView hint=text("3D  •  проведи по спортсмену для поворота",13,MUTED,false);
+            hint.setGravity(Gravity.CENTER);
+            box.addView(bar,new LinearLayout.LayoutParams(-1,dp(36)));
+            LinearLayout row=new LinearLayout(this);
+            box.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            TextView play=playerButton(row,"Пауза",YELLOW,1.44f);
+            TextView speed=playerButton(row,"1×",BLUE,.95f);
+            TextView back=playerButton(row,"‹",WHITE,.76f);
+            TextView next=playerButton(row,"›",WHITE,.76f);
+            TextView reset=playerButton(row,"Ракурс",BLUE,1.39f);
+            back.setContentDescription("Предыдущая фаза");
+            next.setContentDescription("Следующая фаза");
+            reset.setContentDescription("Вернуть начальный ракурс");
+            Runnable sync=()->play.setText(model.isPlaying()?"Пауза":"Пуск");
+            play.setOnClickListener(v->{model.toggle();sync.run();});
+            model.setOnClickListener(v->play.performClick());
+            speed.setOnClickListener(v->{model.speed();speed.setText(model.isSlow()?"½×":"1×");});
+            reset.setOnClickListener(v->model.reset());
+            back.setOnClickListener(v->{model.step(-1);sync.run();});
+            next.setOnClickListener(v->{model.step(1);sync.run();});
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){
+                    if(user){model.seek(v/(double)b.getMax());sync.run();}
+                }
+                public void onStartTrackingTouch(android.widget.SeekBar b){}
+                public void onStopTrackingTouch(android.widget.SeekBar b){}
+            });
+        }finally{content=parent;}
+    }
+    private TextView playerButton(LinearLayout row,String label,int color,float weight){
+        TextView t=heroLabel(label,label.equals("‹")||label.equals("›")?25:14,color,false);
+        t.setBackground(shape(0xff171c35,color));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),weight);
+        lp.setMargins(dp(2),dp(2),dp(2),dp(4));row.addView(t,lp);
+        return t;
+    }
+    private void photoMotion(ExerciseMedia.Item item,int height){
+        if(!hasPhotoMotion(item)){
+            if(assetExists("motion/"+item.id+".jpg")||assetExists("frames/"+item.id+"/0.jpg")){
                 ImageView image=new ImageView(this);
-                try(InputStream in=LegacyMedia.open(this,"motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
+                try(InputStream in=LegacyMedia.open(this,assetExists("motion/"+item.id+".jpg")?"motion/"+item.id+".jpg":"frames/"+item.id+"/0.jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));
                 text("Оригинальная фотография техники",13,MUTED,false);
@@ -1452,7 +1528,7 @@ public class MainActivity extends Activity {
             new Thread(()->{
                 java.util.Set<String> ids=new java.util.HashSet<>();
                 for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){
-                    if(hasExerciseMotion(item))ids.add(item.id);
+                    if(hasPhotoMotion(item))ids.add(item.id);
                 }
                 runOnUiThread(()->{
                     if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Медиатека").setMessage("Найдено упражнений с кадрами или GIF: "+ids.size()+". Проверено наличие файлов, без оценки качества движений.").setPositiveButton("Закрыть",null).show();
@@ -1562,8 +1638,8 @@ public class MainActivity extends Activity {
         page=5;begin();heading("Фитнес 40+","");
         final int request=++splashGeneration;
         final ExerciseMedia.Item push=ExerciseMedia.find("Отжимания");
-        if(push!=null&&hasExerciseMotion(push)){
-            ExerciseMedia.Player player=new ExerciseMedia.Player(this,push.id);
+        if(push!=null){
+            CoachView player=new CoachView(this,push.id,null,this::showHome);
             content.addView(player,new LinearLayout.LayoutParams(-1,dp(300)));
         }else{
             Bitmap still=localBitmap("splash0.jpg");
@@ -1947,7 +2023,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { if(catalogBack!=null){Runnable back=catalogBack;catalogBack=null;back.run();return;}if(page==2) monitor.stopScan(); showHome(); }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev){
         int action=ev.getActionMasked();
-        if(action==android.view.MotionEvent.ACTION_DOWN){swipeTracking=catalogBack!=null&&ev.getPointerCount()==1;swipeX=ev.getX();swipeY=ev.getY();swipeMaxY=0;swipeStarted=ev.getEventTime();}
+        if(action==android.view.MotionEvent.ACTION_DOWN){swipeTracking=catalogBack!=null&&ev.getPointerCount()==1&&ev.getX()<=dp(32);swipeX=ev.getX();swipeY=ev.getY();swipeMaxY=0;swipeStarted=ev.getEventTime();}
         else if(action==android.view.MotionEvent.ACTION_POINTER_DOWN||action==android.view.MotionEvent.ACTION_CANCEL){swipeTracking=false;}
         else if(swipeTracking&&action==android.view.MotionEvent.ACTION_MOVE){swipeMaxY=Math.max(swipeMaxY,Math.abs(ev.getY()-swipeY));}
         else if(swipeTracking&&action==android.view.MotionEvent.ACTION_UP){

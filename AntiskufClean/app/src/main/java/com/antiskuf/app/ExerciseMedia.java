@@ -93,7 +93,7 @@ final class ExerciseMedia {
  private static final java.util.concurrent.ExecutorService DECODER=java.util.concurrent.Executors.newFixedThreadPool(2);
  private final String id;private java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);private final RectF targetRect=new RectF();
  private Movie movie;private FrameTiming timing;private long last;private double elapsed;private boolean playing=true,slow=false,smooth=false,canSmooth=false,sourceFrames=false,loading=false,loaded=false;
- private int generation;private java.util.concurrent.Future<?> pending;private final String smoothFolder;
+ private int generation;private java.util.concurrent.Future<?> pending;static final String[] DIRS={"approved_motion","photo_motion","verified_motion","original_smooth","smooth","frames"};
  private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
  private com.google.mlkit.vision.pose.PoseDetector poseDetector;
  private float[][] poseFrames;
@@ -148,23 +148,52 @@ final class ExerciseMedia {
   for(int j:new int[]{11,12,13,14,15,16,23,24,25,26,27,28}){int k=j*3;if(q[k+2]>=.85f)c.drawCircle(targetRect.left+q[k]*w,targetRect.top+q[k+1]*h,Math.max(1.6f,w/180f),guidePaint);}
  }
  private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;}
- Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"approved_motion","photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
+ Player(Context c,String id){
+  super(c);this.id=id;
+  for(String root:DIRS)if(!root.equals("frames")&&exists(root+"/"+id+"/1.jpg")){canSmooth=true;break;}
+  sourceFrames=exists("frames/"+id+"/1.jpg")||canSmooth;
+  setContentDescription("Фотографическая анимация упражнения");
+ }
  private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
- boolean hasSmooth(){return canSmooth;}
+ boolean hasSmooth(){return canSmooth&&(exists("frames/"+id+"/1.jpg")||exists("motion/"+id+".gif"));}
  boolean hasFrames(){return sourceFrames;}
  private Clip decode(boolean preferSmooth){
-  if(preferSmooth&&smoothFolder==null)return decode(false);Clip clip=new Clip();clip.smooth=preferSmooth;String folder=preferSmooth?smoothFolder:"frames/"+id+"/";
+  if(preferSmooth)for(String root:DIRS){
+   if(root.equals("frames"))continue;
+   if(Thread.currentThread().isInterrupted())return null;
+   Clip c=sequence(root+"/"+id+"/",true);
+   if(c!=null)return c;
+  }
+  Clip raw=sequence("frames/"+id+"/",false);
+  if(raw!=null)return raw;
+  if(Thread.currentThread().isInterrupted())return null;
+  Clip gif=new Clip();
+  try(InputStream in=LegacyMedia.open(getContext(),"motion/"+id+".gif")){gif.movie=Movie.decodeStream(in);}catch(Exception ignored){}
+  if(!preferSmooth&&canSmooth&&gif.movie==null)return decode(true);
+  return gif;
+ }
+ private Clip sequence(String folder,boolean preferSmooth){
+  Clip clip=new Clip();clip.smooth=preferSmooth;
+  if(!exists(folder+"1.jpg"))return null;
   // Bound memory use for dense source sequences while preserving the original files.
   int count=0;
   while(count<96 && exists(folder+count+".jpg"))count++;
   int sample=1;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
   try(InputStream in=LegacyMedia.open(getContext(),folder+"0.jpg")){BitmapFactory.decodeStream(in,null,bounds);while(Math.max(bounds.outWidth,bounds.outHeight)/sample>960||(long)bounds.outWidth*bounds.outHeight*count*4/(sample*(long)sample)>48L*1024*1024)sample*=2;}catch(Exception ignored){}
   for(int i=0;i<count;i++){if(Thread.currentThread().isInterrupted()){for(Bitmap old:clip.frames)old.recycle();return null;}try(InputStream in=LegacyMedia.open(getContext(),folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.ARGB_8888;opt.inSampleSize=sample;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;if(!clip.frames.isEmpty()&&(b.getWidth()!=clip.frames.get(0).getWidth()||b.getHeight()!=clip.frames.get(0).getHeight())){b.recycle();break;}clip.frames.add(b);}catch(Exception ex){break;}}
-  if(preferSmooth&&clip.frames.size()!=count){for(Bitmap b:clip.frames)b.recycle();return decode(false);}
-  if(!clip.frames.isEmpty()){
-   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),preferSmooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth){for(Bitmap b:clip.frames)b.recycle();return decode(false);}clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
-  }else if(preferSmooth)return decode(false);
-  else{try(InputStream in=LegacyMedia.open(getContext(),"motion/"+id+".gif")){clip.movie=Movie.decodeStream(in);}catch(Exception ignored){}}
+  boolean animated=false;
+  if(clip.frames.size()==count&&count>1){
+   for(int i=1;i<count;i++)if(!clip.frames.get(i).sameAs(clip.frames.get(0))){animated=true;break;}
+  }
+  if(!animated){for(Bitmap b:clip.frames)b.recycle();return null;}
+  String filename=preferSmooth?folder+"timing.txt":"timing/"+id+".txt";
+  try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),filename),java.nio.charset.StandardCharsets.UTF_8))){
+   clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),count);
+   if(clip.timing.duration>60000||clip.timing.duration<count*8L)throw new IllegalArgumentException();
+  }catch(Exception ex){
+   if(preferSmooth){for(Bitmap b:clip.frames)b.recycle();return null;}
+   clip.timing=FrameTiming.uniform(count,Math.max(33,Math.min(300,2400/count)));
+  }
   return clip;
  }
  private void load(boolean preferSmooth){
@@ -196,7 +225,7 @@ final class ExerciseMedia {
  @Override protected void onVisibilityChanged(View changedView,int visibility){super.onVisibilityChanged(changedView,visibility);last=0;if(isShown())invalidate();}
  @Override protected void onDraw(Canvas c){
   super.onDraw(c);c.drawColor(0xff101024);
-  if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0)){paint.setColor(0xffb4b1c8);paint.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);paint.setTextAlign(Paint.Align.CENTER);c.drawText(loading?"Подготовка кадров…":"Анимация недоступна",getWidth()/2f,getHeight()/2f,paint);return;}
+  if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0)){paint.setColor(0xffb4b1c8);paint.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);paint.setTextAlign(Paint.Align.CENTER);c.drawText(loading?"Подготовка кадров…":"Нет разных кадров. Выбери 3D",getWidth()/2f,getHeight()/2f,paint);return;}
   long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;advanceClock(now);
   if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;int index=timing.index((long)elapsed);Bitmap b=frames.get(index);float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;targetRect.set(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale);c.drawBitmap(b,null,targetRect,paint);drawGuides(c,index);if(playing&&visibleForPlayback())postInvalidateOnAnimation();return;}
   movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&visibleForPlayback())postInvalidateOnAnimation();

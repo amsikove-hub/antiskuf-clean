@@ -13,6 +13,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ANTISKUF-031-test
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-tests
       - name: Enable hardware acceleration
         run: sudo chown $(whoami) /dev/kvm
       - name: Start app on Android 14
@@ -31,18 +34,27 @@ jobs:
           adb shell input keyevent 82
           adb logcat -c
           adb install ANTISKUF-0.31-test.apk
-          adb shell am start -W -n com.antiskuf.app.personal.v031auto/com.antiskuf.app.MainActivity
+          adb shell am start -W -n com.antiskuf.app.personal.v031coach/com.antiskuf.app.MainActivity
           sleep 8
-          adb shell pidof com.antiskuf.app.personal.v031auto
-          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031auto'
+          adb shell pidof com.antiskuf.app.personal.v031coach
+          adb shell dumpsys activity activities | grep -E '[Rr]esumedActivity.*com.antiskuf.app.personal.v031coach'
           adb exec-out screencap -p > home.png
           bash tools/check_installed_transfer.sh
+          adb install *androidTest.apk
+          adb shell am instrument -w com.antiskuf.app.personal.v031coach.test/com.antiskuf.app.FunctionalCheck | tee report.txt
+          adb logcat -d -s Check0317 CoachGL > ui.log
+          for shot in exercise history; do adb exec-out run-as com.antiskuf.app.personal.v031coach cat files/$shot.png > $shot.png; done
           adb logcat -d -b crash > crash.log
-          if grep -F 'Process: com.antiskuf.app.personal.v031auto' crash.log; then cat crash.log; exit 1; fi
+          grep -q CHECK_PASSED report.txt
+          if grep -F 'Process: com.antiskuf.app.personal.v031coach' crash.log; then cat crash.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: android-launch-report
           path: |
             home.png
+            exercise.png
+            history.png
+            report.txt
+            ui.log
             crash.log

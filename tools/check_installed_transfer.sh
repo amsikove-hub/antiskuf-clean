@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run only on a fresh CI emulator. Local synthetic source, never distributed.
 set -euo pipefail
-app=com.antiskuf.app.personal.v031auto
+app=com.antiskuf.app.personal.v031coach
 old=com.antiskuf.app.personal.migration
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 work=$(mktemp -d)

@@ -17,12 +17,13 @@ android {
     namespace 'com.antiskuf.app'
     compileSdk 35
     defaultConfig {
+        testInstrumentationRunner "com.antiskuf.app.FunctionalCheck"
         applicationId (installedMigrationTarget ? 'com.antiskuf.app.personal.migration' : 'com.antiskuf.app.personal')
         manifestPlaceholders = [appLabel: 'АНТИСКУФ']
         minSdk 26
         targetSdk 34
-        versionCode 41
-        versionName '0.31.6'
+        versionCode 42
+        versionName '0.31.7'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -44,8 +45,8 @@ android {
     buildTypes {
         debug {
             if (providers.gradleProperty('migrationBuild').orNull == 'true') {
-                applicationIdSuffix (providers.gradleProperty('separateFinal').orNull == 'true' ? '.v0311' : '.v031auto')
-                manifestPlaceholders = [appLabel: providers.gradleProperty('separateFinal').orNull == 'true' ? 'АНТИСКУФ 0.31.6' : 'АНТИСКУФ 0.31.6']
+                applicationIdSuffix (providers.gradleProperty('separateFinal').orNull == 'true' ? '.v0311' : '.v031coach')
+                manifestPlaceholders = [appLabel: providers.gradleProperty('separateFinal').orNull == 'true' ? 'АНТИСКУФ 0.31.7' : 'АНТИСКУФ 0.31.7']
             }
         }
         release {

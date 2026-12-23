@@ -26,7 +26,9 @@ jobs:
           java -cp /tmp/antiskuf-tests com.antiskuf.app.LogicTest
           javac -encoding UTF-8 -d /tmp/antiskuf-tests AntiskufClean/app/src/main/java/com/antiskuf/app/MediaCopy.java AntiskufClean/tests/MediaTest.java
           java -cp /tmp/antiskuf-tests com.antiskuf.app.MediaTest
-      - run: gradle -p AntiskufClean :app:assembleDebug
+          src=AntiskufClean/app/src/main/java/com/antiskuf/app
+          javac -encoding UTF-8 -d /tmp/antiskuf-tests "$src"/{CoachMesh,Athlete,CoachScene}.java AntiskufClean/tests/MotionTest.java
+          java -cp /tmp/antiskuf-tests com.antiskuf.app.MotionTest "$src"/ExerciseMedia.java
       - name: Verify code-only build is not a personal release
         run: |
           echo "::notice::Code-only CI check. The public repository intentionally excludes private family photos and exercise artwork."
@@ -38,12 +40,19 @@ jobs:
           gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
           cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31-test.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify ANTISKUF-0.31-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031auto'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ANTISKUF-0.31-test.apk | grep "^package: name='com.antiskuf.app.personal.v031coach'"
       - uses: actions/upload-artifact@v4
         with:
           name: ANTISKUF-031-test
           path: ANTISKUF-0.31-test.apk
 
+      - name: Build tests for the same app
+        run: gradle -p AntiskufClean :app:assembleDebugAndroidTest -PmigrationBuild=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-tests
+          path: AntiskufClean/app/build/outputs/apk/androidTest/debug/*androidTest.apk
+          if-no-files-found: error
       - name: Build independent migration package
         if: github.ref == 'refs/heads/release-031'
         run: |
