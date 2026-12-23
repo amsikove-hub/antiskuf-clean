@@ -97,15 +97,16 @@ final class ExerciseMedia {
  }
  void toggle(){playing=!playing;last=0;invalidate();}
  void speed(){slow=!slow;last=0;invalidate();}
- void mode(){if(!canSmooth)return;load(!smooth);}
+ void mode(){if(!canSmooth)return;double phase=timing==null?0.0:(elapsed%timing.duration)/timing.duration;load(!smooth);if(timing!=null)elapsed=phase*timing.duration;last=0;invalidate();}
  void step(int delta){if(timing==null)return;playing=false;last=0;int next=timing.step(timing.index((long)elapsed),delta);elapsed=timing.starts[next];invalidate();}
  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();last=0;invalidate();}
  @Override protected void onDetachedFromWindow(){last=0;super.onDetachedFromWindow();}
  @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);last=0;if(visibility==VISIBLE)invalidate();}
+ @Override protected void onVisibilityChanged(View changedView,int visibility){super.onVisibilityChanged(changedView,visibility);last=0;if(isShown())invalidate();}
  @Override protected void onDraw(Canvas c){
   super.onDraw(c);c.drawColor(0xff101024);if(frames.isEmpty()&&(movie==null||movie.width()<=0||movie.height()<=0))return;
-  long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;if(playing&&last!=0)elapsed+=Math.max(0,now-last)*speed;last=now;
-  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;c.drawBitmap(b,null,new RectF(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale),paint);if(playing&&isShown())postInvalidateDelayed(Math.max(8,(long)Math.ceil(timing.delay((long)elapsed)/speed)));return;}
+  long now=SystemClock.uptimeMillis();double speed=slow?.5:1.;if(playing&&last!=0&&isShown())elapsed+=Math.min(100,Math.max(0,now-last))*speed;last=now;
+  if(!frames.isEmpty()&&timing!=null){elapsed=elapsed%timing.duration;Bitmap b=frames.get(timing.index((long)elapsed));float scale=Math.min(getWidth()/(float)b.getWidth(),getHeight()/(float)b.getHeight());float x=(getWidth()-b.getWidth()*scale)/2,y=(getHeight()-b.getHeight()*scale)/2;c.drawBitmap(b,null,new RectF(x,y,x+b.getWidth()*scale,y+b.getHeight()*scale),paint);if(playing&&isShown())postInvalidateOnAnimationDelayed(Math.max(0,(long)Math.ceil(timing.delay((long)elapsed)/speed)-8));return;}
   movie.setTime((int)(elapsed%Math.max(1,movie.duration())));float scale=Math.min(getWidth()/(float)movie.width(),getHeight()/(float)movie.height());c.save();c.translate((getWidth()-movie.width()*scale)/2,(getHeight()-movie.height()*scale)/2);c.scale(scale,scale);movie.draw(c,0,0,paint);c.restore();if(playing&&isShown())postInvalidateDelayed(33);
  }
  }
