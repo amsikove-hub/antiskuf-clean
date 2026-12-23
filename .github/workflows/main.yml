@@ -41,3 +41,11 @@ jobs:
         with:
           name: ANTISKUF-031-test
           path: ANTISKUF-0.31-test.apk
+
+  launch:
+    needs: build
+    if: github.ref == 'refs/heads/release-031'
+    uses: ./.github/workflows/smoke.yml
+    permissions:
+      actions: read
+      contents: read
