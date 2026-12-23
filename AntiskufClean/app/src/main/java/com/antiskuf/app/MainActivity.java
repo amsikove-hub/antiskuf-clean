@@ -104,9 +104,9 @@ public class MainActivity extends Activity {
     private boolean guidedRunning=false, guidedRest=false;
     private TextView guideClock, guideTitle;
     private Button guideAction;
-    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"},{"Отжимания от стены","Приседания","Ягодичный мост","Выпады назад","Подъёмы на носки"},{"Подтягивания","Отжимания","Приседания","Подъёмы на носки"},{"Отжимания от стены","Приседания к стулу"},{"Лопаточные подтягивания","Австралийские подтягивания","Подтягивания с резиной"},{"Брусья с резиной","Отжимания от опоры","Подъём коленей на брусьях"},{"Отжимания от опоры","Отжимания с колен","Узкие отжимания"},{"Приседания к стулу","Выпады назад","Ягодичный мост","Подъёмы на носки"},{"Приседания к стулу","Выпады назад","Подъёмы на носки","Ягодичный мост"},{"Ягодичный мост","Планка с касанием плеч","Приседания к стулу"},{"Отжимания от стены","Приседания к стулу","Подъёмы на носки","Ягодичный мост"},{"Подтягивания нейтральным хватом","Медленные брусья","Австралийские подтягивания","Подъём коленей на брусьях"}};
-    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом","Мой комплекс","Турник • подготовка","Брусья • контроль и сила","Грудь и трицепс • дома","Ноги и баланс • 40+","Подготовка к лыжам и бегу","Корпус • устойчивость","Лёгкий круг • возвращение в спорт","Турники и брусья • техника"};
-    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8},{5,6},{5,6,3},{4,6,5},{6,5,4},{8,6,8,10},{8,6,10,8},{8,6,8},{5,5,6,6},{3,4,6,5}};
+    private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"},{"Подтягивания","Брусья","Австралийские подтягивания","Отжимания","Подъём коленей на брусьях","Приседания"},{"Австралийские подтягивания","Отжимания от опоры","Приседания к стулу","Ягодичный мост"},{"Подтягивания обратным хватом","Брусья с акцентом на трицепс","Австралийские подтягивания","Узкие отжимания","Подъём прямых ног на брусьях","Выпады назад"},{"Отжимания от стены","Приседания","Ягодичный мост","Выпады назад","Подъёмы на носки"},{"Подтягивания","Отжимания","Приседания","Подъёмы на носки"},{"Отжимания от стены","Приседания к стулу"},{"Лопаточные подтягивания","Австралийские подтягивания","Подтягивания с резиной"},{"Брусья с резиной","Отжимания от опоры","Подъём коленей на брусьях"},{"Отжимания от опоры","Отжимания с колен","Узкие отжимания"},{"Приседания к стулу","Выпады назад","Ягодичный мост","Подъёмы на носки"},{"Приседания к стулу","Выпады назад","Подъёмы на носки","Ягодичный мост"},{"Ягодичный мост","Планка с касанием плеч","Приседания к стулу"},{"Отжимания от стены","Приседания к стулу","Подъёмы на носки","Ягодичный мост"},{"Подтягивания нейтральным хватом","Медленные брусья","Австралийские подтягивания","Подъём коленей на брусьях"},{"Жим ногами в тренажёре","Жим гантелей лёжа","Тяга горизонтального блока","Румынская тяга с гантелями"},{"Жим гантелей лёжа","Тяга верхнего блока","Жим гантелей сидя","Сгибание рук с гантелями"},{"Жим ногами в тренажёре","Румынская тяга с гантелями","Приседание с гантелью","Подъём на носки в тренажёре"},{"Жим гантелей лёжа","Разгибание рук на блоке","Жим гантелей сидя"},{"Тяга верхнего блока","Тяга горизонтального блока","Сгибание рук с гантелями"},{"Приседание с гантелью","Румынская тяга с гантелями","Жим ногами в тренажёре"},{"Жим гантелей сидя","Разведение гантелей в стороны","Ягодичный мост","Планка с касанием плеч"},{"Жим ногами в тренажёре","Тяга горизонтального блока","Жим гантелей лёжа"},{"Приседания к стулу","Отжимания от опоры","Ягодичный мост","Подъёмы на носки"},{"Отжимания от стены","Приседания к стулу","Ягодичный мост","Подъёмы на носки"},{"Выпады назад","Ягодичный мост","Планка с касанием плеч"}};
+    private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом","Мой комплекс","Турник • подготовка","Брусья • контроль и сила","Грудь и трицепс • дома","Ноги и баланс • 40+","Подготовка к лыжам и бегу","Корпус • устойчивость","Лёгкий круг • возвращение в спорт","Турники и брусья • техника","Зал • Full body","Зал • Upper (верх)","Зал • Lower (низ)","Зал • Грудь и трицепс","Зал • Спина и бицепс","Зал • Ноги и ягодицы","Зал • Плечи и корпус","Зал • Лёгкий старт 40+","Фитнес • Всё тело","Фитнес • Мягкий круг","Фитнес • Баланс и корпус"};
+    private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8},{5,6},{5,6,3},{4,6,5},{6,5,4},{8,6,8,10},{8,6,10,8},{8,6,8},{5,5,6,6},{3,4,6,5},{8,8,8,8},{8,8,8,8},{8,8,8,10},{8,10,8},{8,8,10},{8,8,8},{8,8,8,6},{6,6,6},{8,6,8,10},{5,5,6,6},{6,8,6}};
     private static final int CUSTOM_PLAN=8;
     private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
@@ -293,7 +293,8 @@ public class MainActivity extends Activity {
         sportTile("Плавание","Техника и выносливость","motion/swim.jpg",MAGENTA,()->showSport("Плавание"));
         sportTile("Бокс","Бой с тенью","motion/box.jpg",BLUE,()->showSport("Бокс"));
         sportTile("Сноуборд","Равновесие","motion/snow.jpg",MAGENTA,()->showSport("Сноуборд"));
-        sportTile("Фитнес","Все группы мышц","motion/push.jpg",BLUE,()->showSport("Фитнес"));
+        compactRow(new String[]{"ЗАЛ • Full body","ФИТНЕС 40+"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
+        sportTile("Фитнес","Свободная тренировка","motion/push.jpg",BLUE,()->showSport("Фитнес"));
         sportTile("Восстановление","Лёгкое движение","motion/recovery.jpg",PURPLE,()->showSport("Восстановление"));
         button("КРУГОВОЙ ВОРКАУТ • турник + брусья",YELLOW,()->prepareGuide(3));
         compactRow(new String[]{"Свободная тренировка","Готовые планы"},new Runnable[]{()->showSport("Турники и брусья"),this::showGuidePlans});button("Все упражнения",BLUE,this::showExercises);navBar(1);
@@ -640,8 +641,8 @@ public class MainActivity extends Activity {
     private void showExercises(){showExerciseIndex(this::showHome);}
     private void showExerciseIndex(Runnable parent){
         page=3;begin();catalogToolbar(parent);heading("КАТАЛОГ УПРАЖНЕНИЙ","Выбери категорию — сразу откроются упражнения");
-        String[] categories={"Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные"};
-        String[] photos={"pull","dip","push","squat","bridge","walk","run","skate"};
+        String[] categories={"Турник","Брусья","Отжимания","Ноги","Корпус","Кардио","Беговые","Лыжные","Зал"};
+        String[] photos={"pull","dip","push","squat","bridge","walk","run","skate","gympress"};
         for(int i=0;i<categories.length;i++){final String cat=categories[i];final int count=categoryCount(cat);sportTile(cat,count+" • в каталоге","motion/"+photos[i]+".jpg",i%2==0?BLUE:PURPLE,()->showExerciseCategory(cat,()->showExerciseIndex(parent),0));}
         button("КАРТА МЫШЦ",YELLOW,this::showMuscleMap);
         button("Все упражнения",BLUE,()->showExerciseCategory("Все",()->showExerciseIndex(parent),0));
@@ -1275,6 +1276,21 @@ public class MainActivity extends Activity {
         image.setImageBitmap(frames[0]);handler.postDelayed(new Runnable(){int index=1;public void run(){if(page!=5||isFinishing())return;if(index<9){if(frames[index]!=null)image.setImageBitmap(frames[index]);index++;handler.postDelayed(this,240);}else handler.postDelayed(()->{if(page==5&&!isFinishing())showHome();},600);}},240);
     }
     private void speak(String message){if(voice!=null&&voiceReady&&prefs.getBoolean("guide_voice",true))voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"guide"+SystemClock.elapsedRealtime());}
+    private void showGymFitness(boolean fitness,int requested){
+        page=3;begin();catalogToolbar(this::showSports);heading(fitness?"ФИТНЕС 40+":"ТРЕНАЖЁРНЫЙ ЗАЛ","Готовые комплексы • 4 на странице");
+        compactRow(new String[]{fitness?"Зал":"✓ Зал",fitness?"✓ Фитнес":"Фитнес"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
+        int start=fitness?25:17,end=fitness?28:25,pages=(end-start+3)/4,current=Math.max(0,Math.min(pages-1,requested));
+        for(int i=start+current*4;i<Math.min(end,start+current*4+4);i++){final int id=i;inPanel(BLUE,()->{text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнения • регулируемый круг",14,MUTED,false);button("Состав и старт",YELLOW,()->showGymOverview(id,fitness,current));});}
+        if(pages>1)compactRow(new String[]{"‹ Назад",(current+1)+" / "+pages,"Далее ›"},new Runnable[]{()->showGymFitness(fitness,current-1),()->{},()->showGymFitness(fitness,current+1)});
+        if(!fitness)button("Техника упражнений в зале",BLUE,()->showExerciseCategory("Зал",()->showGymFitness(false,current),0));
+        button("Все тренировки",BLUE,this::showSports);softenNewScreen();
+    }
+    private void showGymOverview(int id,boolean fitness,int pageIndex){
+        page=3;begin();catalogToolbar(()->showGymFitness(fitness,pageIndex));heading(guideNames[id],"Круговая программа • настрой под себя");
+        text("Выбери лёгкий рабочий вес, оставляй 2–3 повторения в запасе. Для первых занятий достаточно одного круга. Вес пока выбирается вручную и не записывается.",15,MUTED,false);
+        for(int i=0;i<guidePlans[id].length;i++){String name=guidePlans[id][i];ExerciseMedia.Item item=ExerciseMedia.find(name);if(item!=null)button(name+" • "+guideTargets[id][i]+" повт.",BLUE,()->showExercise(item,()->showGymOverview(id,fitness,pageIndex)));}
+        button("НАСТРОИТЬ И НАЧАТЬ",YELLOW,()->prepareCircuit(id,guideTargets[id].clone(),1,120));softenNewScreen();
+    }
     private void showGuidePlans(){showGuidePlans(0);}
     private void showGuidePlans(int requested){
         page=3;begin();catalogToolbar(this::showHome);heading("ГОТОВЫЕ ТРЕНИРОВКИ","Короткие страницы • все программы сохранены");
@@ -1282,6 +1298,7 @@ public class MainActivity extends Activity {
         compactRow(new String[]{"ИИ-тренер","Мой комплекс","Календарь"},new Runnable[]{this::showAssistant,this::showCustomCircuit,()->showCalendar(0)});
         final int perPage=4;java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();for(int i=0;i<guideNames.length;i++)if(i!=CUSTOM_PLAN)ids.add(i);
         final int pages=Math.max(1,(ids.size()+perPage-1)/perPage),current=Math.max(0,Math.min(pages-1,requested));
+        compactRow(new String[]{"Зал","Фитнес"},new Runnable[]{()->showGymFitness(false,0),()->showGymFitness(true,0)});
         text("ПРОГРАММЫ • "+(current+1)+" / "+pages,17,BLUE,true);
         for(int p=current*perPage;p<Math.min(ids.size(),(current+1)*perPage);p++){final int id=ids.get(p);inPanel(id==1?MAGENTA:BLUE,()->{
             text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнений • "+(id>=3?"настраиваемый круг":id==1?"3 подхода":"2 подхода"),13,MUTED,false);
@@ -1339,7 +1356,7 @@ public class MainActivity extends Activity {
         circuitRounds=n;circuitRest=c;circuitTargets=t;guideLog=new JSONArray();guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=s;guideRestActual=s;guidedRest=false;guidedRunning=false;guidedReps=t[0];freeRestUntil=0;restUntil=0;sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Первый круг. "+currentExercise());showGuide();
     }
     private boolean customAllowed(ExerciseMedia.Item item){
-        if(item==null)return false;return item.category.equals("Турник")||item.category.equals("Брусья")||item.category.equals("Отжимания")||item.category.equals("Ноги")||item.category.equals("Корпус");
+        if(item==null)return false;return item.category.equals("Турник")||item.category.equals("Брусья")||item.category.equals("Отжимания")||item.category.equals("Ноги")||item.category.equals("Корпус")||item.category.equals("Зал");
     }
     private void showCustomCircuit(){
         if(session||guidedPlan>=0){showTimer();return;}
