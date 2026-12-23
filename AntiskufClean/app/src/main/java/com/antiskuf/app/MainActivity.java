@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
     private void showAssistantQuestion(String question){
         page=3;begin();heading("ПОМОЩНИК АНТИСКУФА","Советы по тренировкам • работает без интернета");
         text("Локальный помощник на правилах и проверяемых данных твоего дневника. Это не облачный ИИ, не врач и не анализ видео.",14,MUTED,false);
-        if(session)button("Вернуться к текущей тренировке",YELLOW,this::showTimer);
+        dailyCoachCard();
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         if(!question.trim().isEmpty())addAssistantAnswer(question);
@@ -450,6 +450,32 @@ public class MainActivity extends Activity {
         if(guidedPlan<0)return;ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());String advice=guidedRest?"Отдыхай, пока дыхание не восстановится. Не торопись начинать следующий подход.":item==null?"Двигайся спокойно, оставляй 2–3 повторения в запасе.":item.good+"\n\nИзбегай: "+item.bad;
         new AlertDialog.Builder(this).setTitle("Помощник • "+currentExercise()).setMessage(advice+"\n\nПри боли или необычной одышке остановись. Таймер продолжает отсчёт.").setPositiveButton("К тренировке",null).show();
     }
+    private long[] weeklyCoachLoad(){
+        JSONArray records=history();long now=System.currentTimeMillis(),week=7L*86400000L;
+        long[] result={0,0,0,0,0,Long.MAX_VALUE};long latestDate=0;
+        for(int i=0;i<records.length();i++){
+            JSONObject j=records.optJSONObject(i);if(j==null)continue;
+            long date=j.optLong("date",0),duration=j.optLong("duration",0);
+            if(date<=0||date>now||duration<=0)continue;
+            long age=now-date;duration=Math.min(duration,24L*3600000);
+            if(age<week){result[0]+=duration;result[2]++;}else if(age<2*week){result[1]+=duration;result[3]++;}
+            if(date>latestDate){latestDate=date;result[4]=j.optInt("effort",0);result[5]=age;}
+        }
+        return result;
+    }
+    private void dailyCoachCard(){
+        int ready=recoveryState();long[] load=weeklyCoachLoad();
+        boolean reduce=CoachData.reduceToday(ready,(int)load[4],load[5],load[0],load[1],(int)load[2],(int)load[3]);
+        inPanel(ready==2?MAGENTA:BLUE,()->{
+            text("СЕГОДНЯ • совет тренера",17,YELLOW,true);
+            text(load[2]+" занятий за 7 дней • "+formatTime(load[0]),15,WHITE,true);
+            text("Предыдущие 7 дней: "+load[3]+" • "+formatTime(load[1]),13,MUTED,false);
+            if(session){button("Продолжить тренировку",YELLOW,this::showTimer);return;}
+            if(ready<0||ready==2){text(ready<0?"Отметь сон и самочувствие перед выбором нагрузки.":"Сегодня отложи нагрузку и оцени самочувствие.",15,WHITE,false);button("Самочувствие",YELLOW,this::showRecovery);return;}
+            text(reduce?"Сегодня лучше короткий лёгкий комплекс или отдых.":"Можно выбрать посильное занятие по своей цели.",15,WHITE,false);
+            button("Подобрать занятие",YELLOW,this::showCoach);
+        });
+    }
     private void showCoach(){
         page=3;begin();heading("ПЕРСОНАЛЬНЫЙ ТРЕНЕР","План по твоим возможностям • 40+");button("Помощник • вопросы и советы",BLUE,this::showAssistant);
         int ready=recoveryState();text(ready<0?"Перед занятием отметь самочувствие.":CoachData.recoveryLabel(ready),19,ready==2?0xffff8290:YELLOW,true);
@@ -473,9 +499,11 @@ public class MainActivity extends Activity {
         int p=prefs.getInt("coach_pull",0),d=prefs.getInt("coach_dip",0),u=prefs.getInt("coach_push",0),equipment=prefs.getInt("coach_equipment",2),time=prefs.getInt("coach_time",1),goal=prefs.getInt("coach_goal",0);
         int id=CoachData.plan(equipment,p,d,u);
         int[] targets=id==3?new int[]{CoachData.target(p,recentMinimums("Подтягивания"),easy&&state==0),CoachData.target(d,recentMinimums("Брусья"),easy&&state==0),6,CoachData.target(u,recentMinimums("Отжимания"),easy&&state==0),6,10}:id==7?new int[]{CoachData.target(p,new int[]{0,0},false),CoachData.target(u,new int[]{0,0},false),6,8}:id==6?new int[]{5,6,6,4,8}:new int[]{3,4,6,6};
-        if(state==1)for(int i=0;i<targets.length;i++)targets[i]=Math.max(1,targets[i]/2);
+        long[] load=weeklyCoachLoad();boolean reduce=CoachData.reduceToday(state,(int)load[4],load[5],load[0],load[1],(int)load[2],(int)load[3]);
+        if(state<0){text("Сначала отметь самочувствие, чтобы выбрать нагрузку.",17,YELLOW,true);button("Самочувствие",YELLOW,this::showRecovery);button("Назад",BLUE,this::showCoach);return;}
+        if(reduce){for(int i=0;i<targets.length;i++)targets[i]=Math.max(1,targets[i]/2);text("По самочувствию или недавним записям выбран облегчённый вариант: меньше повторений, один круг.",15,YELLOW,true);}
         int lastEffort=latestEffort(guideNames[id]);if(lastEffort==3){for(int i=0;i<targets.length;i++)targets[i]=CoachData.effortTarget(targets[i],lastEffort);text("Последняя аналогичная тренировка была тяжёлой. Предлагаю облегчённый вариант.",15,YELLOW,true);}
-        int rest=CoachData.rest(goal,state),rounds=CoachData.effortRounds(CoachData.rounds(time,state,targets.length,rest),lastEffort);
+        int rest=CoachData.rest(goal,reduce?1:state),rounds=reduce?1:CoachData.effortRounds(CoachData.rounds(time,state,targets.length,rest),lastEffort);
         text(guideNames[id],23,YELLOW,true);text("Кругов: "+rounds+" • отдых "+rest+" с • между кругами 180 с",16,BLUE,true);
         int estimate=(CoachData.estimatedSeconds(targets.length,rounds,rest)+59)/60;text("Ориентировочно "+estimate+" мин с разминкой и заминкой. Фактическое время зависит от темпа. Если времени мало, сократи число упражнений, а не разминку или отдых.",14,MUTED,false);
         for(int i=0;i<targets.length;i++){final String name=guidePlans[id][i];final ExerciseMedia.Item item=ExerciseMedia.find(name);final int count=targets[i];inPanel(BLUE,()->{text(name+" — "+count+" повт.",17,WHITE,true);if(item!=null&&assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);thumb.setImageBitmap(assetBitmap("motion/"+item.id+".jpg"));thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(130)));}if(item!=null)button("Техника упражнения",BLUE,()->showExercise(item));});}

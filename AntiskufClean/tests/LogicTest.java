@@ -30,6 +30,11 @@ final class LogicTest {
   check(RunMetrics.cadence(30,10000)==180,"counter cadence");check(RunMetrics.cadence(0,10000)==0&&RunMetrics.cadence(60,1000)==0&&RunMetrics.cadence(100,3000)==0,"invalid cadence");check(RunMetrics.totalSeconds(new int[]{300,120,90,120,90,120,90,120,90,300})==1440,"interval total");check(RunMetrics.fresh(10000,5000,10000)&&!RunMetrics.fresh(10000,20000,10000)&&!RunMetrics.fresh(60000,10000,10000),"fix age");
   check(CustomLogic.valid(3,90,180,new int[]{8,10,12}),"custom valid");check(!CustomLogic.valid(0,90,180,new int[]{8,10}),"custom rounds");check(!CustomLogic.valid(2,20,180,new int[]{8,10}),"custom rest");check(!CustomLogic.valid(2,90,180,new int[]{8}),"custom stations");check(!CustomLogic.valid(2,90,180,new int[]{0,10}),"custom reps");check(java.util.Arrays.equals(CustomLogic.stats(new int[]{6,8,7}),new int[]{8,21}),"progress best and volume");check(BackupRules.accept("custom_circuit","{}"),"custom backup");
   check(RunMetrics.skiCadence(24)==48&&RunMetrics.skiCadence(0)==0&&RunMetrics.skiCadence(151)==0,"ski cycle count");
+  check(CoachData.reduceToday(-1,0,0,0,0,0,0),"unknown readiness");
+  check(CoachData.reduceToday(0,3,24L*3600000,0,0,0,0),"recent heavy");
+  check(!CoachData.reduceToday(0,3,72L*3600000,0,0,0,0),"old heavy");
+  check(CoachData.reduceToday(0,0,0,120L*60000,80L*60000,3,3),"volume flag");
+  check(!CoachData.reduceToday(0,0,0,120L*60000,20L*60000,3,1),"not enough baseline");
   System.out.println("PASS: "+checks+" assertions");
  }
 }
