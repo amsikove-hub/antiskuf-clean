@@ -1,0 +1,2 @@
+# ANTISKUF 0.8
+Bundled assets support; 41 exercise/activity entries, distinct muscle groups and technique/errors. GIF playback, pause, slow motion; no stick figure fallback. Offline media is added locally after code compilation to avoid public posting of personal images. Actual animation coverage depends on bundled asset files. Existing nutrition, BLE and guided workouts retained.

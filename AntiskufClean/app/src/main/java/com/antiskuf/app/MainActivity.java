@@ -81,7 +81,8 @@ public class MainActivity extends Activity {
     private final String[][] guidePlans={{"Подтягивания","Отжимания","Приседания к стулу","Планка"},{"Подтягивания","Брусья","Отжимания","Приседания к стулу","Планка"},{"Приседания к стулу","Ягодичный мост","Отжимания","Планка"}};
     private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело"};
     private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25}};
-    private boolean packReady(){return new File(getFilesDir(),"personal/cover.jpg").isFile();}
+    private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
+    private boolean assetExists(String name){try(InputStream in=getAssets().open(name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
     private boolean session = false, firstPulse = false, foreground = false;
     private TextView timerState;
@@ -187,7 +188,7 @@ public class MainActivity extends Activity {
     }
     private void showSports(){page=3;begin();heading("Выбери тренировку","Запись времени и реального пульса");for(String name:SPORTS)button(name,BLUE,()->showSport(name));button("На главную",YELLOW,this::showHome);}
     private void showSport(String name){
-        page=3;begin();heading(name,"Тренируйся в своём темпе");
+        page=3;begin();heading(name,"Тренируйся в своём темпе");ExerciseMedia.Item sportItem=ExerciseMedia.find(name);if(sportItem!=null){addMotion(sportItem,250);muscleText(sportItem);text("✓ "+sportItem.good,15,0xff9bf8c2,false);text("✕ "+sportItem.bad,15,0xffff8290,false);}
         String advice;
         switch(name){
             case "Турники и брусья":advice="Разминка плеч и кистей. Подтягивания с опорой или без, отжимания, брусья при достаточной подготовке. Начни с 1–2 подходов без отказа.";break;
@@ -212,19 +213,34 @@ public class MainActivity extends Activity {
         for(int i=0;i<steps.length;i++){final int index=i;boolean checked=prefs.getBoolean(planKey(i),false);button((checked?"✓  ":"○  ")+steps[i],checked?YELLOW:BLUE,()->{prefs.edit().putBoolean(planKey(index),!checked).apply();showPlan();});}
         button("Выбрать спорт",YELLOW,this::showSports);button("На главную",MUTED,this::showHome);
     }
-    private void showExercises(){
-        page=3;begin();heading("Техника и мышцы","Силовой каталог • 6 упражнений");
-        if(prefs.contains("training"))showPhoto("training");
-        String[][] ex={
-            {"Подтягивания","Спина • бицепс","Начни с контролируемого виса или опоры. Тяни локти вниз, без рывков.","Не раскачивайся; не форсируй амплитуду при боли.","back"},
-            {"Отжимания","Грудь • трицепс • плечи","Корпус ровный. Локти направлены назад и в стороны под комфортным углом. Начни от высокой опоры.","Не проваливай поясницу и не разводи локти чрезмерно.","chest"},
-            {"Брусья","Грудь • трицепс","Используй опору или помощь. Опускайся до комфортной глубины с контролем плеч.","Не проваливайся глубоко и не делай рывков.","chest"},
-            {"Приседания к стулу","Квадрицепс • ягодицы","Стопы устойчивы, колени следуют за носками. Коснись стула и поднимись.","Не своди колени внутрь и не отрывай пятки.","legs"},
-            {"Планка","Пресс • стабилизаторы","Опора на предплечья, ровный корпус, спокойное дыхание. Можно с колен.","Не задерживай дыхание и не прогибай поясницу.","core"},
-            {"Ягодичный мост","Ягодицы • задняя поверхность бедра","Ляг на спину, согни колени, поднимай таз без переразгибания поясницы.","Не поднимай таз за счёт чрезмерного прогиба спины.","legs"}
-        };
-        for(String[] e:ex)inPanel(BLUE,()->{text(e[0],22,WHITE,true);text(e[1],16,YELLOW,true);button("▶  Смотреть движение",PURPLE,()->showMotion(e[0],e[1],e[2],e[3]));text("✓ ТЕХНИКА: "+e[2],16,0xff9bf8c2,false);text("✕ ИЗБЕГАЙ: "+e[3],16,0xffff8290,false);});
+    private void showExercises(){showExerciseCategory("Все");}
+    private void showExerciseCategory(String category){
+        page=3;begin();heading("КАТАЛОГ УПРАЖНЕНИЙ","Турник • брусья • ноги • корпус • кардио");
+        for(String cat:new String[]{"Все","Турник","Брусья","Отжимания","Ноги","Корпус","Кардио"})button(cat,cat.equals(category)?YELLOW:BLUE,()->showExerciseCategory(cat));
+        for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){if(!category.equals("Все")&&!category.equals(item.category))continue;inPanel(BLUE,()->{
+            text(item.name,22,WHITE,true);text(item.main,15,0xff9bf8c2,true);
+            if(assetExists("motion/"+item.id+".jpg")){ImageView thumb=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){thumb.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(thumb,new LinearLayout.LayoutParams(-1,dp(180)));}
+            button("Техника и мышцы",PURPLE,()->showExercise(item));
+        });}
         button("На главную",YELLOW,this::showHome);
+    }
+    private void muscleText(ExerciseMedia.Item item){
+        if(item==null)return;inPanel(BLUE,()->{text("РАБОТАЮЩИЕ МЫШЦЫ",18,WHITE,true);text("● Основные: "+item.main,17,0xff36e386,true);text("● Вспомогательные: "+item.extra,16,YELLOW,false);text("Подсветка показывает типичные группы, не измеренную нагрузку.",13,MUTED,false);});
+    }
+    private void addMotion(ExerciseMedia.Item item,int height){
+        if(item==null)return;
+        if(!assetExists("motion/"+item.id+".gif")){
+            if(assetExists("motion/"+item.id+".jpg")){ImageView image=new ImageView(this);try(InputStream in=getAssets().open("motion/"+item.id+".jpg")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(image,new LinearLayout.LayoutParams(-1,dp(height)));}
+            text("Для этого варианта пока доступен текстовый разбор, не анимация.",14,MUTED,false);return;
+        }
+        ExerciseMedia.Player player=new ExerciseMedia.Player(this,item.id);content.addView(player,new LinearLayout.LayoutParams(-1,dp(height)));
+        button("Пауза / продолжить",BLUE,player::toggle);button("Замедлить / обычная скорость",PURPLE,player::speed);
+    }
+    private void showExercise(ExerciseMedia.Item item){
+        page=3;begin();heading(item.name,"Техника движения");addMotion(item,310);muscleText(item);
+        inPanel(BLUE,()->{text("✓ ПРАВИЛЬНО",20,0xff36e386,true);text(item.good,17,WHITE,false);});
+        inPanel(0xffff515b,()->{text("✕ НЕПРАВИЛЬНО",20,0xffff8290,true);text(item.bad,17,WHITE,false);});
+        button("Готовые программы",YELLOW,this::showGuidePlans);button("К каталогу",BLUE,()->showExerciseCategory(item.category));button("На главную",MUTED,this::showHome);
     }
     private class MuscleMap extends View{
         private final String group;private final Paint p=new Paint(3);
@@ -250,6 +266,7 @@ public class MainActivity extends Activity {
     private void showTimer() {
         if(guidedPlan>=0){showGuide();return;}
         page=3; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text(sport,30,WHITE,true);
+        ExerciseMedia.Item activeSport=ExerciseMedia.find(sport);if(activeSport!=null){addMotion(activeSport,220);muscleText(activeSport);}
         timerState=text("",16,PURPLE,true);
         heart=text(monitor.pulseText(),30,BLUE,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),15,MUTED,false);
@@ -301,7 +318,7 @@ public class MainActivity extends Activity {
         button("Проверить сигнал датчика",BLUE,() -> vibrate(SENSOR));
         button("Проверить длинный сигнал финиша",BLUE,() -> vibrate(FINISH));
         text("Отклик зависит также от системных настроек звука и вибрации Android. Сигналы событий работают на телефоне.",14,MUTED,false);
-        button("Импортировать персональный пакет ZIP",YELLOW,this::pickPack);
+        if(!packReady())button("Восстановить персональный пакет ZIP",YELLOW,this::pickPack);
         button("Голосовые подсказки: "+(prefs.getBoolean("guide_voice",true)?"ВКЛ":"ВЫКЛ"),PURPLE,()->{prefs.edit().putBoolean("guide_voice",!prefs.getBoolean("guide_voice",true)).apply();showSettings();});
         if(packReady())button("Посмотреть анимированную заставку",PURPLE,this::showSplash);
         button("Выбрать главную обложку",YELLOW,() -> pickPhoto(PICK_HOME));
@@ -366,7 +383,7 @@ public class MainActivity extends Activity {
             avatar=null;prefs.edit().remove("home").apply();Toast.makeText(this,"Персональный дизайн установлен",Toast.LENGTH_SHORT).show();showSplash();
         }catch(Exception e){Toast.makeText(this,"Не удалось импортировать. Выбери ANTISKUF-personal.zip",Toast.LENGTH_LONG).show();showSettings();}
     }
-    private Bitmap localBitmap(String name){return BitmapFactory.decodeFile(new File(getFilesDir(),"personal/"+name).getPath());}
+    private Bitmap localBitmap(String name){try(InputStream in=getAssets().open("personal/"+name)){return BitmapFactory.decodeStream(in);}catch(Exception e){return BitmapFactory.decodeFile(new File(getFilesDir(),"personal/"+name).getPath());}}
     private void showLocalPhoto(String name){
         Bitmap b=localBitmap(name);if(b==null)return;ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageBitmap(b);image.setContentDescription("Персональная обложка");content.addView(image,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -408,8 +425,7 @@ public class MainActivity extends Activity {
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(guidePlans[guidedPlan].length*guideSetTarget());progress.setProgress(guidedSetsDone);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
         guideTitle=text(guidedRest?"ОТДЫХ • дальше "+currentExercise():currentExercise(),26,YELLOW,true);
-        if(avatar==null&&packReady())avatar=localBitmap("face.jpg");
-        if(!guidedRest){MotionView motion=new MotionView(currentExercise());content.addView(motion,new LinearLayout.LayoutParams(-1,dp(220)));button("Замедлить / обычная скорость",PURPLE,()->motion.slow=!motion.slow);}
+        if(!guidedRest){ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());addMotion(item,260);muscleText(item);if(item!=null){text("✓ "+item.good,15,0xff9bf8c2,false);text("✕ "+item.bad,15,0xffff8290,false);}}
         guideClock=text("",44,YELLOW,true);guideClock.setGravity(Gravity.CENTER);
         if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Цель удержания, секунд":"Повторения • укажи фактическое число",15,MUTED,false);
             LinearLayout counts=new LinearLayout(this);counts.setGravity(Gravity.CENTER);content.addView(counts);Button minus=new Button(this);minus.setText("−");counts.addView(minus);TextView value=new TextView(this);value.setTextColor(WHITE);value.setTextSize(34);value.setGravity(Gravity.CENTER);value.setText(""+guidedReps);counts.addView(value,new LinearLayout.LayoutParams(0,-2,1));Button plus=new Button(this);plus.setText("+");counts.addView(plus);
@@ -441,16 +457,7 @@ public class MainActivity extends Activity {
         if(guidedPlan<0)return;int sets=guidedSetsDone,reps=guidedRepsDone;long duration=elapsed();saveHistory(duration);prefs.edit().putLong("last_duration",duration).apply();guidedPlan=-1;guidedRunning=false;guidedRest=false;started=0;accumulated=0;session=false;vibrate(FINISH);speak("Тренировка завершена. Отличная работа.");
         page=3;begin();heading("ТРЕНИРОВКА ЗАВЕРШЕНА","Результат сохранён");text("Подходы: "+sets,28,YELLOW,true);text("Повторения: "+reps,24,WHITE,true);text("Время занятия: "+formatTime(duration),21,BLUE,true);button("Мой прогресс",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);
     }
-    private void showMotion(String name,String muscles,String technique,String mistakes){
-        page=3;begin();heading(name,muscles);
-        text("Демонстрация движения • схематическая модель",15,MUTED,false);
-        if(avatar==null&&packReady())avatar=localBitmap("face.jpg");
-        MotionView motion=new MotionView(name);content.addView(motion,new LinearLayout.LayoutParams(-1,dp(280)));
-        button("Пауза / воспроизведение",BLUE,()->motion.toggle());
-        button("Обычная / замедленная скорость",PURPLE,()->motion.slow=!motion.slow);
-        text("✓  "+technique,17,0xff9bf8c2,false);text("✕  "+mistakes,17,0xffff8290,false);
-        button("К упражнениям",YELLOW,this::showExercises);button("На главную",MUTED,this::showHome);
-    }
+    private void showMotion(String name,String muscles,String technique,String mistakes){ExerciseMedia.Item item=ExerciseMedia.find(name);if(item!=null)showExercise(item);else showExercises();}
     private class MotionView extends View{
         final String name;final Paint p=new Paint(3);boolean playing=true,slow=false;float phase=0;long last=0;
         MotionView(String name){super(MainActivity.this);this.name=name;setContentDescription("Схематическое движение "+name);}
@@ -552,16 +559,19 @@ public class MainActivity extends Activity {
         Runnable render=()->{results.removeAllViews();content=results;String query=search.getText().toString().trim().toLowerCase(new Locale("ru"));for(NutritionData.Food f:NutritionData.FOODS){if(!f.name.toLowerCase(new Locale("ru")).contains(query))continue;inPanel(BLUE,()->{text(f.name,19,WHITE,true);text(macroLine(f.n),14,MUTED,false);button("Рассчитать порцию",BLUE,()->portion(f.name,"граммы",100,100,f.n));});}content=outer;};
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render.run();}public void afterTextChanged(android.text.Editable e){}});render.run();button("К дневнику питания",YELLOW,this::showNutrition);
     }
+    private void recipeArt(String id,int height,boolean animated){
+        if(assetExists("food/"+id+".jpg")){ImageView img=new ImageView(this);try(InputStream in=getAssets().open("food/"+id+".jpg")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}img.setScaleType(ImageView.ScaleType.CENTER_CROP);content.addView(img,new LinearLayout.LayoutParams(-1,dp(height)));if(animated){img.setScaleX(.95f);img.setScaleY(.95f);img.animate().scaleX(1f).scaleY(1f).setDuration(450).start();}}else content.addView(new FoodArt(this,id),new LinearLayout.LayoutParams(-1,dp(height)));
+    }
     private void showRecipes(String filter){
         page=3;begin();heading("РЕЦЕПТЫ","Простые блюда • КБЖУ рассчитаны по ингредиентам");
         for(String cat:new String[]{"Все","Завтрак","Обед","Ужин","Перекус"})button(cat,cat.equals(filter)?YELLOW:BLUE,()->showRecipes(cat));
-        for(NutritionData.Recipe r:NutritionData.RECIPES){if(!filter.equals("Все")&&!r.category.equals(filter))continue;inPanel(PURPLE,()->{FoodArt art=new FoodArt(this,r.art);content.addView(art,new LinearLayout.LayoutParams(-1,dp(155)));text(r.category+" • "+r.minutes+" мин",14,BLUE,true);text(r.name,22,WHITE,true);text(macroLine(r.totals()),16,YELLOW,true);button("Рецепт и порция",BLUE,()->showRecipe(r));});}
+        for(NutritionData.Recipe r:NutritionData.RECIPES){if(!filter.equals("Все")&&!r.category.equals(filter))continue;inPanel(PURPLE,()->{recipeArt(r.art,155,false);text(r.category+" • "+r.minutes+" мин",14,BLUE,true);text(r.name,22,WHITE,true);text(macroLine(r.totals()),16,YELLOW,true);button("Рецепт и порция",BLUE,()->showRecipe(r));});}
         button("К дневнику питания",YELLOW,this::showNutrition);
     }
     private void showRecipe(NutritionData.Recipe r){
         page=3;begin();heading(r.name,r.category+" • "+r.minutes+" мин • 1 порция");
-        content.addView(new FoodArt(this,r.art),new LinearLayout.LayoutParams(-1,dp(210)));
-        inPanel(BLUE,()->{text(macroLine(r.totals()),19,YELLOW,true);text("Вес ингредиентов: "+Math.round(r.weight())+" г",15,MUTED,false);});
+        recipeArt(r.art,240,true);
+        inPanel(BLUE,()->{text(macroLine(r.totals()),19,YELLOW,true);text("Вес ингредиентов: "+Math.round(r.weight())+" г",15,MUTED,false);text("На 100 г ингредиентов: "+macroLine(NutritionData.scale(r.totals(),100/r.weight())),14,BLUE,false);});
         text("ИНГРЕДИЕНТЫ",20,WHITE,true);for(int i=0;i<r.ids.length;i++)text("• "+NutritionData.FOODS[r.ids[i]].name+" — "+r.grams[i]+" г",16,WHITE,false);
         text("КАК ПРИГОТОВИТЬ",20,WHITE,true);for(int i=0;i<r.steps.length;i++)text((i+1)+". "+r.steps[i],17,WHITE,false);
         button("＋  Добавить 1 порцию в дневник",YELLOW,()->addMeal(r.name,r.category,r.weight(),r.totals()));
