@@ -1,0 +1,2 @@
+# Universal rest timer
+Rest controls on home, all sport and exercise detail pages, and free workout timer. Guided programs automatically ring at rest completion. Separate voice and bell controls; rest length and extension configurable. Foreground timer only; no background alarm guarantee.

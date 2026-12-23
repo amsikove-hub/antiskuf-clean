@@ -2,7 +2,7 @@ name: ANTISKUF APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, update-03-haptics, update-04-dashboard, update-05-personal, update-06-nutrition, update-07-guided-training, update-08-bundled-media]
+    branches: [main, update-03-haptics, update-04-dashboard, update-05-personal, update-06-nutrition, update-07-guided-training, update-08-bundled-media, update-10-running]
 
 jobs:
   build:

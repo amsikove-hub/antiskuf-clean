@@ -71,6 +71,9 @@ public class MainActivity extends Activity {
     private static final String[] SPORTS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Фитнес","Бокс","Сноуборд","Восстановление"};
     private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43;
     private Bitmap avatar;
+    private long freeRestUntil=0;
+    private TextView freeRestLabel;
+    private android.media.ToneGenerator restTone;
     private TextToSpeech voice;
     private boolean voiceReady=false;
     private int guidedPlan=-1,guidedStep=0,guidedSet=0,guidedReps=0,guidedSetsDone=0,guidedRepsDone=0,guidedRestSeconds=60;
@@ -89,7 +92,7 @@ public class MainActivity extends Activity {
     private static final long[] SENSOR = {0,180,120,180}, START = {0,220}, FINISH = {0,700,220,700,220,1000};
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
-        public void run() { updateClock(); updateGuide(); handler.postDelayed(this, 250); }
+        public void run() { updateClock(); updateGuide(); updateFreeRest(); handler.postDelayed(this, 250); }
     };
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -103,9 +106,10 @@ public class MainActivity extends Activity {
         voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;});
         if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");}
         monitor = new HeartMonitor(this, this::updateHeart);
+        if(state!=null)freeRestUntil=state.getLong("freeRestUntil");
         if(guidedPlan>=0)showGuide();else if(state==null && packReady()) showSplash(); else showHome();
     }
-    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(monitor!=null) monitor.close(); if(voice!=null){voice.stop();voice.shutdown();} super.onDestroy(); }
+    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(monitor!=null) monitor.close(); if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
         if(code==HeartMonitor.REQUEST && monitor!=null) monitor.afterPermission();
@@ -113,14 +117,14 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); foreground=true; handler.post(tick); }
     @Override protected void onStop() { foreground=false; handler.removeCallbacks(tick); super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);
+        super.onSaveInstanceState(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int border) {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff121024}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(18)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
-        clock = null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
+        clock = null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(BG);
         content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content); setContentView(scroll);
@@ -164,6 +168,7 @@ public class MainActivity extends Activity {
         });
         button(guidedPlan>=0?"▶ ПРОДОЛЖИТЬ ПРОГРАММУ":"▶ ГОТОВЫЕ ТРЕНИРОВКИ",YELLOW,()->{if(guidedPlan>=0)showGuide();else showGuidePlans();});
         button("Упражнения • видео-схемы и техника",BLUE,this::showExercises);
+        addRestControls();
         inPanel(PURPLE,()->{
             text("ПЛАН НА СЕГОДНЯ",19,WHITE,true);text(done()*20+"%  •  "+done()+" из 5 действий",27,YELLOW,true);
             ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(5);p.setProgress(done());p.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(p,new LinearLayout.LayoutParams(-1,dp(12)));
@@ -204,6 +209,7 @@ public class MainActivity extends Activity {
             default:advice="Разминка, приседания к стулу, отжимания от опоры и лёгкая работа корпуса.";
         }
         inPanel(PURPLE,()->{text("ПЛАН ТРЕНИРОВКИ",18,BLUE,true);text(advice,17,WHITE,false);});
+        addRestControls();
         if(name.equals("Турники и брусья")||name.equals("Фитнес")){button("Готовая программа • подходы и отдых",YELLOW,this::showGuidePlans);button("Техника упражнений",BLUE,this::showExercises);}
         button("▶  Начать "+name,YELLOW,()->{if(session&&!sport.equals(name)){new AlertDialog.Builder(this).setMessage("Сначала заверши текущую тренировку: "+sport).setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();}else{sport=name;showTimer();}});
         button("На главную",MUTED,this::showHome);
@@ -241,7 +247,7 @@ public class MainActivity extends Activity {
         page=3;begin();heading(item.name,"Техника движения");addMotion(item,310);muscleText(item);
         inPanel(BLUE,()->{text("✓ ПРАВИЛЬНО",20,0xff36e386,true);text(item.good,17,WHITE,false);});
         inPanel(0xffff515b,()->{text("✕ НЕПРАВИЛЬНО",20,0xffff8290,true);text(item.bad,17,WHITE,false);});
-        button("Готовые программы",YELLOW,this::showGuidePlans);button("К каталогу",BLUE,()->showExerciseCategory(item.category));button("На главную",MUTED,this::showHome);
+        addRestControls();button("Готовые программы",YELLOW,this::showGuidePlans);button("К каталогу",BLUE,()->showExerciseCategory(item.category));button("На главную",MUTED,this::showHome);
     }
     private class MuscleMap extends View{
         private final String group;private final Paint p=new Paint(3);
@@ -275,8 +281,9 @@ public class MainActivity extends Activity {
         text("ГРАФИК ПУЛЬСА • последние замеры",15,BLUE,true); graph=new PulseGraph();content.addView(graph,new LinearLayout.LayoutParams(-1,dp(155)));
         button("Старт / продолжить",YELLOW,() -> {if(started==0){if(!session){samples.clear();pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;}session=true; started=SystemClock.elapsedRealtime(); vibrate(START);if(graph!=null)graph.invalidate();} updateClock();});
         button("Пауза",PURPLE,() -> {if(started!=0){accumulated+=SystemClock.elapsedRealtime()-started; started=0; vibrate(new long[]{0,90});} updateClock();});
+        addRestControls();
         button("Завершить тренировку",BLUE,this::finishTraining);
-        button("Сбросить без сохранения",MUTED,() -> {if(session) new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку без сохранения?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,w)->{started=0; accumulated=0; session=false; updateClock();}).show();});
+        button("Сбросить без сохранения",MUTED,() -> {if(session) new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку без сохранения?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,w)->{started=0; accumulated=0; session=false;freeRestUntil=0; updateClock();updateFreeRest();}).show();});
         button("На главную",YELLOW,this::showHome);
     }
     private long elapsed(){return accumulated+(started==0?0:SystemClock.elapsedRealtime()-started);}
@@ -290,7 +297,7 @@ public class MainActivity extends Activity {
     }
     private void finishTraining(){
         if(!session){Toast.makeText(this,"Сначала начни тренировку",Toast.LENGTH_SHORT).show(); return;}
-        long duration=elapsed(); saveHistory(duration); started=0; accumulated=0; session=false;
+        long duration=elapsed(); saveHistory(duration); started=0; accumulated=0; session=false;freeRestUntil=0;
         prefs.edit().putLong("last_duration",duration).apply();
         vibrate(FINISH); begin(); page=3;
         text("♛ АНТИСКУФ",22,BLUE,true);
@@ -311,6 +318,38 @@ public class MainActivity extends Activity {
             if(motor!=null && motor.hasVibrator()) motor.vibrate(VibrationEffect.createWaveform(pattern,-1));
         }catch(RuntimeException ignored){}
     }
+    private void restBell(){
+        if(!foreground)return;
+        if(prefs.getBoolean("rest_bell",true)){
+            try{if(restTone==null)restTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,90);restTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,1000);}catch(RuntimeException ignored){}
+        }
+        vibrate(new long[]{0,300,150,300,150,600});
+    }
+    private void updateFreeRest(){
+        long left=freeRestUntil-SystemClock.elapsedRealtime();
+        if(freeRestUntil>0&&left<=0){freeRestUntil=0;restBell();speak("Отдых завершён.");Toast.makeText(this,"Отдых завершён",Toast.LENGTH_SHORT).show();}
+        if(freeRestLabel!=null)freeRestLabel.setText(freeRestUntil>0?formatTime(Math.max(0,left+999)):"ГОТОВ К ОТДЫХУ");
+    }
+    private void beginFreeRest(int sec){
+        if(guidedPlan>=0){showGuide();return;}
+        freeRestUntil=SystemClock.elapsedRealtime()+sec*1000L;updateFreeRest();speak("Отдых. "+sec+" секунд.");
+    }
+    private void chooseRest(boolean start){
+        EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setText(""+prefs.getInt("default_rest",60));
+        new AlertDialog.Builder(this).setTitle("Интервал отдыха, секунд (10–900)").setView(input).setNegativeButton("Отмена",null).setPositiveButton(start?"Начать":"Сохранить",(d,x)->{try{int n=Integer.parseInt(input.getText().toString());if(n<10||n>900)throw new Exception();prefs.edit().putInt("default_rest",n).apply();if(start)beginFreeRest(n);else showSettings();}catch(Exception ex){Toast.makeText(this,"Введите от 10 до 900 секунд",Toast.LENGTH_SHORT).show();}}).show();
+    }
+    private void addRestControls(){
+        inPanel(PURPLE,()->{
+            text("ОТДЫХ • ЗВУКОВОЙ СИГНАЛ",18,BLUE,true);
+            if(guidedPlan>=0){button("К таймеру активной программы",YELLOW,this::showGuide);return;}
+            freeRestLabel=text("",38,YELLOW,true);freeRestLabel.setGravity(Gravity.CENTER);
+            button("Начать отдых",YELLOW,()->chooseRest(true));
+            button("+30 секунд",BLUE,()->{if(freeRestUntil>0)freeRestUntil+=30000;else beginFreeRest(30);updateFreeRest();});
+            button("Пропустить / отменить отдых",MUTED,()->{freeRestUntil=0;updateFreeRest();});
+            text("По окончании: звонок и вибрация. Голос включается отдельно в настройках.",13,MUTED,false);
+            updateFreeRest();
+        });
+    }
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
         button("Звук кнопок: "+(prefs.getBoolean("sound",true)?"ВКЛ":"ВЫКЛ"),BLUE,() -> {prefs.edit().putBoolean("sound",!prefs.getBoolean("sound",true)).apply(); showSettings();});
@@ -320,7 +359,10 @@ public class MainActivity extends Activity {
         button("Проверить длинный сигнал финиша",BLUE,() -> vibrate(FINISH));
         text("Отклик зависит также от системных настроек звука и вибрации Android. Сигналы событий работают на телефоне.",14,MUTED,false);
         if(!packReady())button("Восстановить персональный пакет ZIP",YELLOW,this::pickPack);
-        button("Голосовые подсказки: "+(prefs.getBoolean("guide_voice",true)?"ВКЛ":"ВЫКЛ"),PURPLE,()->{prefs.edit().putBoolean("guide_voice",!prefs.getBoolean("guide_voice",true)).apply();showSettings();});
+        button("Голосовые подсказки: "+(prefs.getBoolean("guide_voice",true)?"ВКЛ":"ВЫКЛ"),PURPLE,()->{boolean enable=!prefs.getBoolean("guide_voice",true);prefs.edit().putBoolean("guide_voice",enable).apply();if(!enable&&voice!=null)voice.stop();showSettings();});
+        button("Звонок окончания отдыха: "+(prefs.getBoolean("rest_bell",true)?"ВКЛ":"ВЫКЛ"),YELLOW,()->{prefs.edit().putBoolean("rest_bell",!prefs.getBoolean("rest_bell",true)).apply();showSettings();});
+        button("Проверить звонок отдыха",BLUE,this::restBell);
+        button("Отдых по умолчанию: "+prefs.getInt("default_rest",60)+" сек",PURPLE,()->chooseRest(false));
         if(packReady())button("Посмотреть анимированную заставку",PURPLE,this::showSplash);
         button("Выбрать главную обложку",YELLOW,() -> pickPhoto(PICK_HOME));
         button("Выбрать фото для силовых тренировок",BLUE,() -> pickPhoto(PICK_TRAINING));
@@ -414,8 +456,8 @@ public class MainActivity extends Activity {
         page=3;begin();heading(guideNames[id],"Подготовка • разминка 5–10 минут");
         text("Количество подходов: "+(id==1?3:2)+" на упражнение",18,WHITE,true);
         text("Целевые повторения можно менять во время занятия. Для подтягиваний и брусьев используй опору или помощь при необходимости.",16,MUTED,false);
-        EditText rest=new EditText(this);rest.setInputType(InputType.TYPE_CLASS_NUMBER);rest.setText("60");rest.setHint("Отдых, секунд");content.addView(rest);text("Отдых между подходами, секунд (30–300)",14,BLUE,false);
-        button("Начать после разминки",YELLOW,()->{try{int seconds=Integer.parseInt(rest.getText().toString());if(seconds<30||seconds>300)throw new Exception();guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=seconds;guidedRest=false;guidedRunning=false;guidedReps=guideTargets[id][0];sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем тренировку. "+guidePlans[id][0]);showGuide();}catch(Exception e){Toast.makeText(this,"Укажи отдых от 30 до 300 секунд",Toast.LENGTH_SHORT).show();}});
+        EditText rest=new EditText(this);rest.setInputType(InputType.TYPE_CLASS_NUMBER);rest.setText(""+prefs.getInt("default_rest",60));rest.setHint("Отдых, секунд");content.addView(rest);text("Отдых между подходами, секунд (30–300)",14,BLUE,false);
+        button("Начать после разминки",YELLOW,()->{try{int seconds=Integer.parseInt(rest.getText().toString());if(seconds<30||seconds>300)throw new Exception();freeRestUntil=0;guidedPlan=id;guidedStep=0;guidedSet=0;guidedSetsDone=0;guidedRepsDone=0;guidedRestSeconds=seconds;guidedRest=false;guidedRunning=false;guidedReps=guideTargets[id][0];sport=guideNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем тренировку. "+guidePlans[id][0]);showGuide();}catch(Exception e){Toast.makeText(this,"Укажи отдых от 30 до 300 секунд",Toast.LENGTH_SHORT).show();}});
         button("Назад",BLUE,this::showGuidePlans);
     }
     private int guideSetTarget(){return guidedPlan==1?3:2;}
@@ -448,7 +490,7 @@ public class MainActivity extends Activity {
     }
     private void updateGuide(){
         if(guidedPlan<0)return;long now=SystemClock.elapsedRealtime();
-        if(guidedRest&&now>=restUntil){guidedRest=false;guidedRunning=false;restUntil=0;vibrate(new long[]{0,250,120,250});speak("Отдых завершён. Следующий подход.");if(page==7)showGuide();return;}
+        if(guidedRest&&now>=restUntil){guidedRest=false;guidedRunning=false;restUntil=0;restBell();speak("Отдых завершён. Следующий подход.");if(page==7)showGuide();return;}
         if(guideClock==null||page!=7)return;
         if(guidedRest){guideClock.setText(formatTime(Math.max(0,restUntil-now+999)));guideAction.setText("Пропустить отдых");}
         else if(guidedRunning){guideClock.setText(formatTime(now-stepStarted));guideAction.setText("Подход выполнен");}
