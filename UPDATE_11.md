@@ -1,0 +1,2 @@
+# GPS and steps
+Foreground GPS tracking and physical step sensor, pace, speed, distance, detector cadence, route history and optional online OSM tiles. Screen kept awake while tracking; pause when backgrounded. No background tracking, no simulated step count. OSM opt-in, route local. Includes previous app features. Physical device test needed.

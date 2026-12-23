@@ -1,0 +1,52 @@
+package com.antiskuf.app;
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.hardware.*;
+import android.location.*;
+import android.os.*;
+import java.util.*;
+import org.json.*;
+final class OutdoorTracker implements SensorEventListener,LocationListener {
+ static final int REQUEST=92;
+ static final class Pt {final double lat,lon;final boolean gap;Pt(double a,double b,boolean g){lat=a;lon=b;gap=g;}}
+ private final Activity a;private final LocationManager lm;private final SensorManager sm;
+ private final Sensor detector,counter;private final ArrayList<Pt> pts=new ArrayList<>();
+ private final ArrayDeque<Long> recent=new ArrayDeque<>();
+ private boolean active,gpsOn,stepOn,gap=true,gpsMeasured,stepMeasured,usingCounter;private Location last;
+ private double meters=0,speed=0,base=-1;private long steps=0,lastFix=0;private float accuracy=0;
+ OutdoorTracker(Activity a){this.a=a;lm=(LocationManager)a.getSystemService(Context.LOCATION_SERVICE);sm=(SensorManager)a.getSystemService(Context.SENSOR_SERVICE);detector=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);counter=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);}
+ boolean permitted(String p){return a.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
+ void requestPermissions(){ArrayList<String> p=new ArrayList<>();if(!permitted(Manifest.permission.ACCESS_FINE_LOCATION)){p.add(Manifest.permission.ACCESS_FINE_LOCATION);p.add(Manifest.permission.ACCESS_COARSE_LOCATION);}if(Build.VERSION.SDK_INT>=29&&!permitted(Manifest.permission.ACTIVITY_RECOGNITION))p.add(Manifest.permission.ACTIVITY_RECOGNITION);if(!p.isEmpty())a.requestPermissions(p.toArray(new String[0]),REQUEST);}
+ void start(){active=true;if(!gpsOn&&lm!=null&&permitted(Manifest.permission.ACCESS_FINE_LOCATION)){try{if(lm.isProviderEnabled(LocationManager.GPS_PROVIDER)){lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0,this,Looper.getMainLooper());gpsOn=true;}}catch(RuntimeException ignored){}}
+ if(!stepOn&&sm!=null&&(Build.VERSION.SDK_INT<29||permitted(Manifest.permission.ACTIVITY_RECOGNITION))){Sensor sensor=detector!=null?detector:counter;if(sensor!=null){usingCounter=detector==null;stepOn=sm.registerListener(this,sensor,SensorManager.SENSOR_DELAY_NORMAL);if(stepOn)stepMeasured=true;}}
+ }
+ void stop(){if(active){gap=true;last=null;base=-1;speed=0;recent.clear();}active=false;if(gpsOn&&lm!=null)try{lm.removeUpdates(this);}catch(RuntimeException ignored){}if(stepOn&&sm!=null)sm.unregisterListener(this);gpsOn=false;stepOn=false;}
+ void reset(){stop();pts.clear();recent.clear();meters=0;steps=0;gpsMeasured=false;stepMeasured=false;lastFix=0;accuracy=0;}
+ @Override public void onLocationChanged(Location l){if(!active||l==null||!l.hasAccuracy()||l.getAccuracy()>25)return;long now=SystemClock.elapsedRealtime();long fix=l.getElapsedRealtimeNanos()/1000000;if(now-fix>10000||fix>now+1000)return;
+ accuracy=l.getAccuracy();lastFix=now;gpsMeasured=true;
+ if(last==null){last=new Location(l);append(l,true);gap=false;return;}
+ double dt=(l.getElapsedRealtimeNanos()-last.getElapsedRealtimeNanos())/1e9;if(dt<=0)return;float d=last.distanceTo(l);
+ if(dt>45){last=new Location(l);append(l,true);speed=0;return;}
+ if(d<Math.max(3,Math.max(l.getAccuracy(),last.getAccuracy())*.5)){if(l.hasSpeed()&&l.getSpeed()<.5)speed=0;return;}
+ double v=d/dt;if(v>35){last=new Location(l);append(l,true);speed=0;return;}
+ meters+=d;double instantaneous=l.hasSpeed()&&l.getSpeed()>=0&&l.getSpeed()<35?l.getSpeed():v;speed=speed==0?instantaneous:.65*speed+.35*instantaneous;last=new Location(l);append(l,gap);gap=false;
+ }
+ private void append(Location l,boolean g){if(pts.size()>=3000){for(int i=pts.size()-2;i>0;i-=2)if(!pts.get(i).gap&&!pts.get(i+1).gap)pts.remove(i);}pts.add(new Pt(l.getLatitude(),l.getLongitude(),g));}
+ @Override public void onProviderDisabled(String provider){gpsOn=false;last=null;speed=0;gap=true;} @Override public void onProviderEnabled(String p){} @Override public void onStatusChanged(String p,int s,Bundle b){}
+ @Override public void onSensorChanged(SensorEvent event){if(!active)return;long now=SystemClock.elapsedRealtime();if(usingCounter){double n=event.values[0];if(base>=0&&n>=base&&n-base<200)steps+=(long)(n-base);base=n;}else{steps++;recent.addLast(now);}while(!recent.isEmpty()&&now-recent.peekFirst()>30000)recent.removeFirst();}
+ @Override public void onAccuracyChanged(Sensor s,int accuracy){}
+ List<Pt> points(){return pts;}
+ private String pace(double sec){if(!Double.isFinite(sec)||sec<30||sec>3600)return "—";long n=Math.round(sec);return String.format(Locale.ROOT,"%d:%02d",n/60,n%60);}
+ private double freshSpeed(){return SystemClock.elapsedRealtime()-lastFix<10000?speed:0;}
+ String liveText(long elapsed){long now=SystemClock.elapsedRealtime();while(!recent.isEmpty()&&now-recent.peekFirst()>30000)recent.removeFirst();String cadence="—";if(!usingCounter&&recent.size()>=5){long span=recent.peekLast()-recent.peekFirst();if(span>0&&now-recent.peekLast()<4000)cadence=""+Math.round((recent.size()-1)*60000.0/span);}
+ double sp=freshSpeed();return "Дистанция: "+(gpsMeasured?String.format(Locale.ROOT,"%.2f км",meters/1000):"—")+"\nШаги: "+(stepMeasured?""+steps:"—")+"\nСкорость: "+(gpsMeasured?String.format(Locale.ROOT,"%.1f км/ч",sp*3.6):"—")+"\nТемп: "+pace(sp>.2?1000/sp:Double.NaN)+" мин/км\nСредний: "+pace(meters>=50?elapsed/(meters):Double.NaN)+" мин/км\nКаденс: "+cadence+" шаг/мин";}
+ String status(){String gps=!permitted(Manifest.permission.ACCESS_FINE_LOCATION)?"GPS: нужно точное местоположение":lm==null||!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)?"GPS выключен":!active?"GPS на паузе":!gpsMeasured||SystemClock.elapsedRealtime()-lastFix>10000?"GPS: ожидание точного сигнала":"GPS: точность около "+Math.round(accuracy)+" м";String step=detector==null&&counter==null?"шагомер отсутствует":Build.VERSION.SDK_INT>=29&&!permitted(Manifest.permission.ACTIVITY_RECOGNITION)?"нужно разрешение на физическую активность":stepOn?"шагомер активен":"шагомер на паузе";return gps+" • "+step;}
+ JSONObject snapshot(long duration){JSONObject j=new JSONObject();try{j.put("meters",meters);j.put("steps",steps);j.put("gps",gpsMeasured);j.put("step",stepMeasured);j.put("duration",duration);j.put("route",encode());}catch(Exception ignored){}return j;}
+ static String summary(JSONObject j){double m=j.optDouble("meters",0);long d=j.optLong("duration",0);String out=(j.optBoolean("gps")?String.format(Locale.ROOT,"%.2f км",m/1000):"GPS: нет данных")+" • "+(j.optBoolean("step")?j.optLong("steps")+" шагов":"шаги: нет данных");if(m>=50){long sec=Math.round(d/m);out+=" • "+String.format(Locale.ROOT,"%d:%02d мин/км",sec/60,sec%60);}return out;}
+ JSONArray encode(){JSONArray a=new JSONArray();for(Pt p:pts){JSONArray v=new JSONArray();try{v.put(p.lat);v.put(p.lon);v.put(p.gap);a.put(v);}catch(Exception ignored){}}return a;}
+ static ArrayList<Pt> readPoints(JSONArray a){ArrayList<Pt> r=new ArrayList<>();if(a!=null)for(int i=0;i<a.length();i++){JSONArray p=a.optJSONArray(i);if(p!=null&&p.length()>=2)r.add(new Pt(p.optDouble(0),p.optDouble(1),p.optBoolean(2)));}return r;}
+ void save(Bundle b){b.putString("outdoor",snapshot(0).toString());}
+ void restore(Bundle b){try{JSONObject j=new JSONObject(b.getString("outdoor","{}"));meters=j.optDouble("meters",0);steps=j.optLong("steps",0);gpsMeasured=j.optBoolean("gps");stepMeasured=j.optBoolean("step");pts.addAll(readPoints(j.optJSONArray("route")));}catch(Exception ignored){}}
+}

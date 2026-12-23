@@ -71,6 +71,10 @@ public class MainActivity extends Activity {
     private static final String[] SPORTS={"Турники и брусья","Бег","Ходьба","Велосипед","Лыжи","Плавание","Фитнес","Бокс","Сноуборд","Восстановление"};
     private static final int PICK_HOME = 41, PICK_TRAINING = 42, PICK_PACK=43;
     private Bitmap avatar;
+    private OutdoorTracker outdoor;
+    private TextView outdoorStats,outdoorStatus;
+    private RouteView outdoorMap;
+    private boolean outdoorPermissionAsked=false;
     private long freeRestUntil=0;
     private int runPlan=-1,runPhase=0;
     private long runPhaseEnd=0,runPaused=0;
@@ -97,7 +101,7 @@ public class MainActivity extends Activity {
     private static final long[] SENSOR = {0,180,120,180}, START = {0,220}, FINISH = {0,700,220,700,220,1000};
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
-        public void run() { updateClock(); updateGuide(); updateFreeRest(); updateRun(); handler.postDelayed(this, 250); }
+        public void run() { updateClock(); updateGuide(); updateFreeRest(); updateRun(); syncOutdoor(); handler.postDelayed(this, 250); }
     };
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -108,28 +112,32 @@ public class MainActivity extends Activity {
             sport=state.getString("sport",sport); pulseCount=state.getInt("pulseCount"); pulseMax=state.getInt("pulseMax"); pulseSum=state.getLong("pulseSum"); ArrayList<Integer> restored=state.getIntegerArrayList("samples"); if(restored!=null) samples.addAll(restored);
         }
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        outdoor=new OutdoorTracker(this);if(state!=null)outdoor.restore(state);
         voice=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&voice!=null)voiceReady=voice.setLanguage(new Locale("ru","RU"))>=TextToSpeech.LANG_AVAILABLE;});
         if(state!=null){guidedPlan=state.getInt("gp",-1);guidedStep=state.getInt("gs");guidedSet=state.getInt("gset");guidedReps=state.getInt("greps");guidedSetsDone=state.getInt("gdone");guidedRepsDone=state.getInt("grdone");guidedRestSeconds=state.getInt("grsec",60);guidedRest=state.getBoolean("grest");guidedRunning=state.getBoolean("grun");restUntil=state.getLong("gruntil");stepStarted=state.getLong("gstart");}
         monitor = new HeartMonitor(this, this::updateHeart);
         if(state!=null){freeRestUntil=state.getLong("freeRestUntil");runPlan=state.getInt("runPlan",-1);runPhase=state.getInt("runPhase");runPhaseEnd=state.getLong("runPhaseEnd");runPaused=state.getLong("runPaused");}
         if(runPlan>=0)showRunActive();else if(guidedPlan>=0)showGuide();else if(state==null && packReady()) showSplash(); else showHome();
     }
-    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(monitor!=null) monitor.close(); if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
+    @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if(monitor!=null) monitor.close(); if(outdoor!=null)outdoor.stop(); if(voice!=null){voice.stop();voice.shutdown();} if(restTone!=null){restTone.release();restTone=null;} super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
         if(code==HeartMonitor.REQUEST && monitor!=null) monitor.afterPermission();
+        if(code==OutdoorTracker.REQUEST){outdoorPermissionAsked=true;syncOutdoor();}
     }
     @Override protected void onStart() { super.onStart(); foreground=true; handler.post(tick); }
-    @Override protected void onStop() { foreground=false; handler.removeCallbacks(tick); super.onStop(); }
+    @Override protected void onStop() { foreground=false; handler.removeCallbacks(tick); if(outdoor!=null)outdoor.stop();
+        if(isOutdoorSport()&&session&&started!=0){long now=SystemClock.elapsedRealtime();accumulated+=now-started;started=0;if(runPlan>=0)runPaused=Math.max(1,runPhaseEnd-now);}
+        super.onStop(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);
+        super.onSaveInstanceState(out);if(outdoor!=null)outdoor.save(out); out.putLong("accumulated",accumulated); out.putLong("started",started); out.putBoolean("session",session); out.putString("sport",sport); out.putInt("pulseCount",pulseCount); out.putInt("pulseMax",pulseMax); out.putLong("pulseSum",pulseSum); out.putIntegerArrayList("samples",samples);out.putLong("freeRestUntil",freeRestUntil);out.putInt("runPlan",runPlan);out.putInt("runPhase",runPhase);out.putLong("runPhaseEnd",runPhaseEnd);out.putLong("runPaused",runPaused);out.putInt("gp",guidedPlan);out.putInt("gs",guidedStep);out.putInt("gset",guidedSet);out.putInt("greps",guidedReps);out.putInt("gdone",guidedSetsDone);out.putInt("grdone",guidedRepsDone);out.putInt("grsec",guidedRestSeconds);out.putBoolean("grest",guidedRest);out.putBoolean("grun",guidedRunning);out.putLong("gruntil",restUntil);out.putLong("gstart",stepStarted);
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int color, int border) {
         GradientDrawable d = new GradientDrawable(); d.setColors(new int[]{color,0xff121024}); d.setOrientation(GradientDrawable.Orientation.TL_BR); d.setCornerRadius(dp(18)); d.setStroke(dp(2),border); return d;
     }
     private void begin() {
-        clock = null; runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
+        clock = null; outdoorStats=null;outdoorStatus=null;outdoorMap=null;runClock=null; freeRestLabel=null; guideClock=null; guideTitle=null; guideAction=null; graph=null; timerState = null; heart = null; heartStatus = null; devices = null;
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(BG);
         content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content); setContentView(scroll);
@@ -264,14 +272,14 @@ public class MainActivity extends Activity {
     }
     private JSONArray history(){try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}}
     private void saveHistory(long duration){
-        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);}next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++)next.put(previous.getJSONObject(i));prefs.edit().putString("history",next.toString()).apply();}catch(Exception ignored){}
+        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport())item.put("outdoor",outdoor.snapshot(duration));if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);}next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++)next.put(previous.getJSONObject(i));prefs.edit().putString("history",next.toString()).apply();}catch(Exception ignored){}
     }
     private void showHistory(){
         page=3;begin();heading("Мой прогресс","Реальные сохранённые тренировки на этом телефоне");
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
-        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
+        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
         button("На главную",YELLOW,this::showHome);
     }
     private class PulseGraph extends View{
@@ -285,13 +293,13 @@ public class MainActivity extends Activity {
         timerState=text("",16,PURPLE,true);
         heart=text(monitor.pulseText(),30,BLUE,true); heart.setGravity(Gravity.CENTER);
         heartStatus=text(monitor.status(),15,MUTED,false);
-        clock=text("00:00:00",48,YELLOW,true); clock.setGravity(Gravity.CENTER); updateClock();
+        clock=text("00:00:00",48,YELLOW,true); clock.setGravity(Gravity.CENTER); updateClock();if(isOutdoorSport())addOutdoorPanel();
         text("ГРАФИК ПУЛЬСА • последние замеры",15,BLUE,true); graph=new PulseGraph();content.addView(graph,new LinearLayout.LayoutParams(-1,dp(155)));
-        button("Старт / продолжить",YELLOW,() -> {if(started==0){if(!session){samples.clear();pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;}session=true; started=SystemClock.elapsedRealtime(); vibrate(START);if(graph!=null)graph.invalidate();} updateClock();});
-        button("Пауза",PURPLE,() -> {if(started!=0){accumulated+=SystemClock.elapsedRealtime()-started; started=0; vibrate(new long[]{0,90});} updateClock();});
+        button("Старт / продолжить",YELLOW,() -> {if(started==0){if(!session){outdoor.reset();outdoorPermissionAsked=false;samples.clear();pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;}session=true; started=SystemClock.elapsedRealtime();requestOutdoor();syncOutdoor(); vibrate(START);if(graph!=null)graph.invalidate();} updateClock();});
+        button("Пауза",PURPLE,() -> {if(started!=0){accumulated+=SystemClock.elapsedRealtime()-started; started=0;syncOutdoor(); vibrate(new long[]{0,90});} updateClock();});
         addRestControls();
         button("Завершить тренировку",BLUE,this::finishTraining);
-        button("Сбросить без сохранения",MUTED,() -> {if(session) new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку без сохранения?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,w)->{started=0; accumulated=0; session=false;freeRestUntil=0; updateClock();updateFreeRest();}).show();});
+        button("Сбросить без сохранения",MUTED,() -> {if(session) new AlertDialog.Builder(this).setMessage("Сбросить текущую тренировку без сохранения?").setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,w)->{started=0; accumulated=0; session=false;freeRestUntil=0;outdoor.reset();syncOutdoor(); updateClock();updateFreeRest();}).show();});
         button("На главную",YELLOW,this::showHome);
     }
     private long elapsed(){return accumulated+(started==0?0:SystemClock.elapsedRealtime()-started);}
@@ -305,7 +313,7 @@ public class MainActivity extends Activity {
     }
     private void finishTraining(){
         if(!session){Toast.makeText(this,"Сначала начни тренировку",Toast.LENGTH_SHORT).show(); return;}
-        long duration=elapsed(); saveHistory(duration); started=0; accumulated=0; session=false;freeRestUntil=0;
+        long duration=elapsed();outdoor.stop();saveHistory(duration); started=0; accumulated=0; session=false;freeRestUntil=0;syncOutdoor();
         prefs.edit().putLong("last_duration",duration).apply();
         vibrate(FINISH); begin(); page=3;
         text("♛ АНТИСКУФ",22,BLUE,true);
@@ -313,6 +321,7 @@ public class MainActivity extends Activity {
         text("Время в движении",18,PURPLE,true);
         TextView result=text(formatTime(duration),48,WHITE,true); result.setGravity(Gravity.CENTER);
         text(pulseCount>0?"Пульс: средний "+Math.round((double)pulseSum/pulseCount)+" / макс. "+pulseMax+" уд/мин":"Пульс не записан",17,BLUE,true);
+        if(isOutdoorSport())addOutdoorSummary(outdoor.snapshot(duration));
         text("Результат сохранён в дневнике.",19,BLUE,true);
         button("На главную",YELLOW,this::showHome);
         button("Мой прогресс",PURPLE,this::showHistory);button("Новая тренировка",BLUE,this::showSports);
@@ -373,17 +382,17 @@ public class MainActivity extends Activity {
     }
     private void startRun(int id){
         if(runPlan>=0){showRunActive();return;}if(session||guidedPlan>=0){Toast.makeText(this,"Сначала заверши активную тренировку",Toast.LENGTH_LONG).show();return;}
-        runPlan=id;runPhase=0;runPaused=0;freeRestUntil=0;runPhaseEnd=SystemClock.elapsedRealtime()+runTimes[id][0]*1000L;
-        sport="Бег: "+runNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем разминку.");showRunActive();
+        outdoor.reset();outdoorPermissionAsked=false;runPlan=id;runPhase=0;runPaused=0;freeRestUntil=0;runPhaseEnd=SystemClock.elapsedRealtime()+runTimes[id][0]*1000L;
+        sport="Бег: "+runNames[id];session=true;started=SystemClock.elapsedRealtime();accumulated=0;pulseSum=0;pulseCount=0;pulseMax=0;lastSample=0;samples.clear();vibrate(START);speak("Начинаем разминку.");showRunActive();requestOutdoor();syncOutdoor();
     }
     private boolean runIsWork(){return runPhase>0&&runPhase<runTimes[runPlan].length-1&&runPhase%2==1;}
     private String runPhaseName(){return runPhase==0?"РАЗМИНКА • шаг":runPhase==runTimes[runPlan].length-1?"ЗАМИНКА • шаг":runIsWork()?"ЛЁГКИЙ БЕГ":"ВОССТАНОВЛЕНИЕ • шаг";}
     private void showRunActive(){
         if(runPlan<0){showRunning();return;}page=8;begin();heading(runNames[runPlan],"Интервал "+(runPhase+1)+" / "+runTimes[runPlan].length);
-        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runClock=text("",46,YELLOW,true);runClock.setGravity(Gravity.CENTER);
+        text(runPhaseName(),24,runIsWork()?YELLOW:BLUE,true);runClock=text("",46,YELLOW,true);runClock.setGravity(Gravity.CENTER);addOutdoorPanel();
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
         ExerciseMedia.Item item=ExerciseMedia.find(runIsWork()?"Бег":"Ходьба");addMotion(item,220);muscleText(item);
-        button(runPaused>0?"Продолжить":"Пауза",PURPLE,()->{long now=SystemClock.elapsedRealtime();if(runPaused>0){runPhaseEnd=now+runPaused;runPaused=0;started=now;}else{runPaused=Math.max(1,runPhaseEnd-now);if(started!=0)accumulated+=now-started;started=0;}showRunActive();});
+        button(runPaused>0?"Продолжить":"Пауза",PURPLE,()->{long now=SystemClock.elapsedRealtime();if(runPaused>0){runPhaseEnd=now+runPaused;runPaused=0;started=now;requestOutdoor();}else{runPaused=Math.max(1,runPhaseEnd-now);if(started!=0)accumulated+=now-started;started=0;}syncOutdoor();showRunActive();});
         if(!runIsWork())button("Продлить отдых на 30 секунд",BLUE,()->{if(runPaused>0)runPaused+=30000;else runPhaseEnd+=30000;updateRun();});
         button("Следующий интервал",BLUE,this::nextRun);
         button("Завершить и сохранить",YELLOW,this::finishRun);
@@ -393,7 +402,7 @@ public class MainActivity extends Activity {
     private void updateRun(){if(runPlan<0)return;if(runPaused==0&&SystemClock.elapsedRealtime()>=runPhaseEnd){nextRun();return;}renderRun();}
     private void nextRun(){
         if(runPlan<0)return;boolean paused=runPaused>0;long now=SystemClock.elapsedRealtime();if(!runIsWork())restBell();else vibrate(new long[]{0,250,120,250});
-        runPhase++;if(runPhase>=runTimes[runPlan].length){finishRun();return;}runPaused=0;runPhaseEnd=now+runTimes[runPlan][runPhase]*1000L;if(paused)started=now;
+        runPhase++;if(runPhase>=runTimes[runPlan].length){finishRun();return;}runPaused=0;runPhaseEnd=now+runTimes[runPlan][runPhase]*1000L;if(paused)started=now;syncOutdoor();
         speak(runPhaseName());if(page==8)showRunActive();
     }
     private void finishRun(){if(runPlan<0)return;runPlan=-1;runPaused=0;runPhaseEnd=0;finishTraining();}
@@ -426,6 +435,38 @@ public class MainActivity extends Activity {
             prefs.edit().putString("vo2_value",v).putInt("vo2_age",a).putInt("vo2_sex",s).putString("vo2_source",source).putString("vo2_history",history.toString()).apply();showFitness();
         }catch(Exception ex){Toast.makeText(this,"Проверь данные. Rockport рассчитан для возраста 30–69 лет.",Toast.LENGTH_LONG).show();}});
         button("Назад",BLUE,this::showFitness);
+    }
+    private boolean isOutdoorSport(){return sport.startsWith("Бег")||sport.equals("Ходьба")||sport.equals("Велосипед")||sport.equals("Лыжи");}
+    private void requestOutdoor(){if(isOutdoorSport()&&!outdoorPermissionAsked){outdoorPermissionAsked=true;outdoor.requestPermissions();}}
+    private void syncOutdoor(){
+        if(outdoor==null)return;boolean active=foreground&&session&&started!=0&&isOutdoorSport();if(active)outdoor.start();else outdoor.stop();
+        if(active)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(outdoorStats!=null)outdoorStats.setText(outdoor.liveText(elapsed()));
+        if(outdoorStatus!=null)outdoorStatus.setText(outdoor.status());
+        if(outdoorMap!=null)outdoorMap.setRoute(outdoor.points());
+    }
+    private void addOutdoorPanel(){
+        inPanel(BLUE,()->{
+            text("GPS • ШАГИ • ТЕМП",19,BLUE,true);
+            outdoorStats=text(outdoor.liveText(elapsed()),20,YELLOW,true);
+            outdoorStatus=text(outdoor.status(),13,MUTED,false);
+            button("Разрешения GPS и шагомера",BLUE,()->outdoor.requestPermissions());
+            outdoorMap=new RouteView(this,prefs.getBoolean("street_map",false));content.addView(outdoorMap,new LinearLayout.LayoutParams(-1,dp(280)));outdoorMap.setRoute(outdoor.points());
+            button(prefs.getBoolean("street_map",false)?"Скрыть уличную карту":"Показать уличную карту",PURPLE,()->toggleStreetMap(()->{if(runPlan>=0)showRunActive();else showTimer();}));
+            text("GPS и шагомер работают при открытой тренировке. Экран остаётся включён. При сворачивании занятие ставится на паузу.",13,MUTED,false);
+        });
+    }
+    private void toggleStreetMap(Runnable refresh){
+        if(prefs.getBoolean("street_map",false)){prefs.edit().putBoolean("street_map",false).apply();refresh.run();return;}
+        new AlertDialog.Builder(this).setTitle("Уличная карта OpenStreetMap").setMessage("Для загрузки карты нужен интернет. Сервер OpenStreetMap получает запросы участков карты и IP-адрес. Сам трек и история сохраняются на телефоне. Без интернета остаётся схема маршрута.").setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,x)->{prefs.edit().putBoolean("street_map",true).apply();refresh.run();}).show();
+    }
+    private void addOutdoorSummary(JSONObject data){
+        text(OutdoorTracker.summary(data),19,YELLOW,true);
+        RouteView v=new RouteView(this,prefs.getBoolean("street_map",false));content.addView(v,new LinearLayout.LayoutParams(-1,dp(290)));v.setRoute(OutdoorTracker.readPoints(data.optJSONArray("route")));
+    }
+    private void showSavedRoute(JSONObject item){
+        page=3;begin();heading(item.optString("sport"),"Сохранённый маршрут");JSONObject data=item.optJSONObject("outdoor");if(data!=null)addOutdoorSummary(data);
+        button("Уличная карта • вкл / выкл",BLUE,()->toggleStreetMap(()->showSavedRoute(item)));button("К дневнику",YELLOW,this::showHistory);
     }
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
