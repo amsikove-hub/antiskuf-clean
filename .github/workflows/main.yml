@@ -24,6 +24,8 @@ jobs:
           mkdir -p /tmp/antiskuf-tests
           javac -encoding UTF-8 -d /tmp/antiskuf-tests AntiskufClean/app/src/main/java/com/antiskuf/app/{WorkoutLogic,NutritionData,FitnessData,CoachData,LapData,BackupRules,FrameTiming,AssistantLogic,CatalogNavigation,RunMetrics,CustomLogic,RepCounter}.java AntiskufClean/tests/LogicTest.java
           java -cp /tmp/antiskuf-tests com.antiskuf.app.LogicTest
+          javac -encoding UTF-8 -d /tmp/antiskuf-tests AntiskufClean/app/src/main/java/com/antiskuf/app/MediaCopy.java AntiskufClean/tests/MediaTest.java
+          java -cp /tmp/antiskuf-tests com.antiskuf.app.MediaTest
       - run: gradle -p AntiskufClean :app:assembleDebug
       - name: Verify code-only build is not a personal release
         run: |

@@ -400,15 +400,6 @@ public class MainActivity extends Activity {
             startActivityForResult(i,3102);
         });
     }
-    private static final int ASK_BY_VOICE=3101;
-    private void askByVoice(){
-        Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-        try {startActivityForResult(intent,ASK_BY_VOICE);}
-        catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"Распознавание речи недоступно. Введи вопрос вручную.",Toast.LENGTH_LONG).show();}
-    }
     private String mediaStatus;
     private static final int ASK_BY_VOICE=3101;
     private StringBuilder assistantSpeech;
