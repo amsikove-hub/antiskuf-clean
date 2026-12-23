@@ -24,7 +24,7 @@ final class HeartMonitor {
     private boolean scanning=false, closed=false, ready=false;
     private int bpm=-1;
     private String state="Датчик не подключён";
-    private final Runnable expire=() -> {bpm=-1; notifyUi();};
+    private final Runnable expire=() -> {bpm=-1;if(ready)state="Нет свежих показаний пульса";notifyUi();};
     private final Runnable scanTimeout=() -> {stopScan(); setState(found.isEmpty()?"Датчики не найдены. Проверь Bluetooth и режим передачи пульса.":"Выбери найденный датчик.");};
     private final Runnable connectTimeout=() -> {disconnect(); setState("Не удалось подключиться вовремя. Повтори поиск.");};
     HeartMonitor(Activity a,Runnable changed) {
@@ -56,7 +56,7 @@ final class HeartMonitor {
             ScanSettings settings=new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             scanning=true; scanner.startScan(Collections.singletonList(filter),settings,scanCallback);
             setState("Ищем совместимые датчики…"); main.postDelayed(scanTimeout,15000);
-        } catch(RuntimeException e){stopScan();setState("Не удалось начать поиск по Bluetooth: "+e.getClass().getSimpleName());}
+        } catch(RuntimeException e){stopScan();setState("Не удалось начать поиск по Bluetooth. Проверь разрешения и настройки.");}
     }
     private final ScanCallback scanCallback=new ScanCallback(){
         @Override public void onScanResult(int type,ScanResult result){main.post(() -> {if(!scanning||closed||result==null)return; BluetoothDevice d=result.getDevice(); if(d!=null && !found.containsKey(d.getAddress())){found.put(d.getAddress(),d);notifyUi();}});}
@@ -100,7 +100,7 @@ final class HeartMonitor {
         int flags=value[0]&255; boolean wide=(flags&1)!=0; if(wide&&value.length<3)return;
         int pulse=(value[1]&255)+(wide?((value[2]&255)<<8):0);
         boolean contactMissing=(flags&4)!=0&&(flags&2)==0;
-        main.post(() -> {if(!active(g))return; ready=true; bpm=contactMissing||pulse==0?-1:pulse;state=contactMissing?"Нет контакта датчика с кожей":"Датчик подключён"; main.removeCallbacks(expire);main.postDelayed(expire,12000);notifyUi();});
+        main.post(() -> {if(!active(g))return; ready=true; bpm=contactMissing||pulse<20||pulse>250?-1:pulse;state=contactMissing?"Нет контакта датчика с кожей":bpm<0?"Некорректное показание пульса":"Датчик подключён"; main.removeCallbacks(expire);main.postDelayed(expire,12000);notifyUi();});
     }
     void disconnect(){stopScan();main.removeCallbacks(connectTimeout);main.removeCallbacks(expire);BluetoothGatt previous=gatt;gatt=null;ready=false;bpm=-1;if(previous!=null){try{previous.disconnect();}catch(RuntimeException ignored){}try{previous.close();}catch(RuntimeException ignored){}}setState("Датчик не подключён");}
     void close(){closed=true;disconnect();main.removeCallbacksAndMessages(null);}

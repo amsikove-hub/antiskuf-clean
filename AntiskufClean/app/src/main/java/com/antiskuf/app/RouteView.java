@@ -35,9 +35,9 @@ final class RouteView extends View {
  p.setColor(0xdd0c1323);c.drawRect(0,h-26,w,h,p);p.setColor(Color.WHITE);p.setTextSize(12*getResources().getDisplayMetrics().scaledDensity);p.setTextAlign(Paint.Align.LEFT);c.drawText(streets?"© OpenStreetMap contributors":"GPS • маршрут без карты улиц",8,h-7,p);
  if(pts.isEmpty())label(c,"Последняя известная позиция",h*.87f);
  }
- private void load(String key,int z,int x,int y){if(!LOADING.add(key))return;Context ctx=getContext().getApplicationContext();EXEC.execute(()->{try{
+ private void load(String key,int z,int x,int y){if(LOADING.size()>=24||!LOADING.add(key))return;Context ctx=getContext().getApplicationContext();EXEC.execute(()->{try{
  File dir=new File(ctx.getCacheDir(),"osm_tiles");dir.mkdirs();File f=new File(dir,key+".png");Bitmap b=null;long age=System.currentTimeMillis()-f.lastModified();if(f.isFile()&&age<7L*24*3600000)b=BitmapFactory.decodeFile(f.getPath());
- if(b==null){HttpURLConnection conn=(HttpURLConnection)new URL("https://tile.openstreetmap.org/"+z+"/"+x+"/"+y+".png").openConnection();conn.setConnectTimeout(6000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","AntiskufPersonal/0.12 (https://github.com/amsikove-hub/antiskuf-clean)");try{if(conn.getResponseCode()==200){try(InputStream in=conn.getInputStream()){b=BitmapFactory.decodeStream(in);}if(b!=null)try(FileOutputStream out=new FileOutputStream(f)){b.compress(Bitmap.CompressFormat.PNG,100,out);}}}finally{conn.disconnect();}}
+ if(b==null){HttpURLConnection conn=(HttpURLConnection)new URL("https://tile.openstreetmap.org/"+z+"/"+x+"/"+y+".png").openConnection();conn.setConnectTimeout(6000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","AntiskufPersonal/0.22 (https://github.com/amsikove-hub/antiskuf-clean)");try{if(conn.getResponseCode()==200){try(InputStream in=conn.getInputStream()){b=BitmapFactory.decodeStream(in);}if(b!=null)try(FileOutputStream out=new FileOutputStream(f)){b.compress(Bitmap.CompressFormat.PNG,100,out);}}}finally{conn.disconnect();}}
  if(b!=null){CACHE.put(key,b);RETRY.remove(key);}else RETRY.put(key,System.currentTimeMillis()+30000);
  }catch(Exception e){RETRY.put(key,System.currentTimeMillis()+30000);}finally{LOADING.remove(key);postInvalidate();}});}
 }
