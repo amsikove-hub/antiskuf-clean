@@ -14,7 +14,39 @@ final class AssistantLogic {
   if(has(q,"прогресс","рекорд","результат","дневник","сколько тренировок"))return PROGRESS;
   if(has(q,"питан","калори","кбжу","белок","меню","вода"))return NUTRITION;
   if(has(q,"техник","как делать","как выполнить","мышц","упражнен","подтяг","брусь","отжима","присед","выпад","мост","планк","лыж","бег"))return TECHNIQUE;
-  return UNKNOWN;
+  return nearestIntent(q);
+ }
+ // Character trigrams tolerate recognition errors and Russian inflections.
+ private static final String[][] EXAMPLES={
+  {"что мне потренировать","подбери мне занятие","чем заняться в зале","составь мне расписание занятий"},
+  {"сколько ждать между подходами","какую паузу сделать","когда начинать следующий подход","сколько времени передохнуть"},
+  {"как мои успехи","что я сделал за неделю","покажи мои достижения","сколько раз я занимался"},
+  {"что мне поесть","как записать еду","покажи рацион","сколько нужно пить"},
+  {"покажи как правильно двигаться","как избежать ошибок","объясни движение","разбери мои ошибки"}
+ };
+ private static java.util.Set<String> grams(String text){
+  java.util.Set<String> result=new java.util.HashSet<>();
+  String padded=" "+text+" ";
+  for(int i=2;i<padded.length();i++)result.add(padded.substring(i-2,i+1));
+  return result;
+ }
+ private static int nearestIntent(String query){
+  if(query.length()<7||query.length()>250)return UNKNOWN;
+  java.util.Set<String> input=grams(query);
+  double best=0,second=0;
+  int label=UNKNOWN;
+  for(int i=0;i<EXAMPLES.length;i++){
+   double score=0;
+   for(String phrase:EXAMPLES[i]){
+    java.util.Set<String> example=grams(phrase);
+    int size=example.size();
+    example.retainAll(input);
+    score=Math.max(score,2.0*example.size()/(size+input.size()));
+   }
+   if(score>best){second=best;best=score;label=PLAN+i;}
+   else second=Math.max(second,score);
+  }
+  return best>=.62 && best-second>=.12?label:UNKNOWN;
  }
  static String alias(String q){
   if(has(q,"подтяг"))return "Подтягивания";if(has(q,"брусь"))return "Брусья";if(has(q,"отжима"))return "Отжимания";if(has(q,"присед"))return "Приседания";if(has(q,"выпад"))return "Выпады назад";if(has(q,"ягодичн")&&has(q,"мост"))return "Ягодичный мост";if(has(q,"планк"))return "Планка";if(has(q,"лыж"))return "Лыжи";if(has(q,"бег","бежать"))return "Бег";return "";

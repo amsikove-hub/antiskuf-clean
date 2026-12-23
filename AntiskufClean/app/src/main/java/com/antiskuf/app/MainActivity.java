@@ -388,7 +388,7 @@ public class MainActivity extends Activity {
     private void showAssistant(){showAssistantQuestion("");}
     private void showAssistantQuestion(String question){
         page=3;begin();heading("ПОМОЩНИК АНТИСКУФА","Советы по тренировкам • работает без интернета");
-        text("Локальный помощник на правилах и проверяемых данных твоего дневника. Это не облачный ИИ, не врач и не анализ видео.",14,MUTED,false);
+        text("Помощник определяет тему по правилам и похожим фразам. Советы основаны на дневнике и справочнике. Медицинские вопросы обсуди с врачом.",14,MUTED,false);
         dailyCoachCard();
         EditText query=new EditText(this);query.setTextColor(WHITE);query.setHintTextColor(MUTED);query.setHint("Например: как делать подтягивания?");query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);query.setMaxLines(3);query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(250)});query.setText(question);content.addView(query);
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
@@ -1251,6 +1251,17 @@ public class MainActivity extends Activity {
     private void showSettings() {
         page=1; begin(); text("♛ АНТИСКУФ",22,BLUE,true); text("Настройки",28,WHITE,true);
         text(mediaStatus,14,MUTED,false);
+        button("Проверить медиатеку упражнений",BLUE,()->{
+            new Thread(()->{
+                java.util.Set<String> ids=new java.util.HashSet<>();
+                for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){
+                    if(assetExists("frames/"+item.id+"/0.jpg")||assetExists("smooth/"+item.id+"/0.jpg")||assetExists("motion/"+item.id+".gif"))ids.add(item.id);
+                }
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Медиатека").setMessage("Найдено упражнений с кадрами или GIF: "+ids.size()+". Проверено наличие файлов, без оценки качества движений.").setPositiveButton("Закрыть",null).show();
+                });
+            }).start();
+        });
         button("Резервное копирование",YELLOW,this::showBackup);
         button("Звук кнопок: "+(prefs.getBoolean("sound",true)?"ВКЛ":"ВЫКЛ"),BLUE,() -> {prefs.edit().putBoolean("sound",!prefs.getBoolean("sound",true)).apply(); showSettings();});
         button("Вибрация кнопок: "+(prefs.getBoolean("vibration",true)?"ВКЛ":"ВЫКЛ"),PURPLE,() -> {prefs.edit().putBoolean("vibration",!prefs.getBoolean("vibration",true)).apply(); showSettings();});
