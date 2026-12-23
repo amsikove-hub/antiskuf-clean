@@ -1,0 +1,1 @@
+Approved tattoo-free motivational artwork in motivation, articles and saved achievement view. Artwork is bundled privately in personal APK. Main home unchanged.

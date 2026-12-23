@@ -353,10 +353,15 @@ public class MainActivity extends Activity {
         quoteCard(MotivationData.quote(seed));
         button("Вся мотивация",PURPLE,this::showMotivation);
     }
-    private void showAchievement(JSONObject j){page=3;begin();heading("МОЯ ПОБЕДА","Твой результат, твоя история");addAchievement(j);button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);}
+    private void showAchievement(JSONObject j){if(j==null){showHistory();return;}page=3;begin();heading("МОЯ ПОБЕДА","Твой результат, твоя история");addMotivationPoster();addAchievement(j);button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);}
+    private void addMotivationPoster(){
+        Bitmap art=assetBitmap("personal/motivation.jpg");
+        if(art==null){if(packReady())showLocalPhoto("face.jpg");return;}
+        ImageView poster=new ImageView(this);poster.setImageBitmap(art);poster.setAdjustViewBounds(true);poster.setScaleType(ImageView.ScaleType.FIT_CENTER);poster.setBackground(shape(0xff080f24,BLUE));poster.setClipToOutline(true);poster.setContentDescription("АНТИСКУФ. Поставь цель и двигайся к ней! Жизнь только начинается!");content.addView(poster,new LinearLayout.LayoutParams(-1,-2));
+    }
     private void showMotivation(){
         page=3;begin();heading("МОТИВАЦИЯ","Дисциплина • характер • движение");navBar(3);
-        if(packReady())showLocalPhoto("face.jpg");
+        addMotivationPoster();
         JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
         for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
         final long total=week;final int done=recent;
@@ -364,7 +369,7 @@ public class MainActivity extends Activity {
         if(all.length()>0)button("Последняя победа",YELLOW,()->showAchievement(all.optJSONObject(0)));
         int today=(int)(now/86400000L);quoteCard(MotivationData.quote(today));
         text("МОТИВАЦИОННЫЕ СТАТЬИ",20,BLUE,true);
-        for(String topic:MotivationData.TOPICS){button(MotivationData.title(topic),PURPLE,()->{page=3;begin();heading(MotivationData.title(topic),"АНТИСКУФ • собственный текст");text(MotivationData.article(topic,today),19,WHITE,false);text(MotivationData.closing(today),18,YELLOW,true);button("К мотивации",YELLOW,this::showMotivation);});}
+        for(String topic:MotivationData.TOPICS){button(MotivationData.title(topic),PURPLE,()->{page=3;begin();heading(MotivationData.title(topic),"АНТИСКУФ • собственный текст");addMotivationPoster();text(MotivationData.article(topic,today),19,WHITE,false);text(MotivationData.closing(today),18,YELLOW,true);button("К мотивации",YELLOW,this::showMotivation);});}
         button("Цитаты спортсменов и писателей",BLUE,()->{page=3;begin();heading("ЦИТАТЫ","С указанием источника");for(MotivationData.Quote q:MotivationData.QUOTES)quoteCard(q);button("К мотивации",YELLOW,this::showMotivation);});
         button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
