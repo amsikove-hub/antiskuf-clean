@@ -33,6 +33,7 @@ public class FunctionalCheck extends Instrumentation {
     }
     private View find(View v,String label){
         if(label==null&&v instanceof CoachView)return v;
+        if("spinner".equals(label)&&v instanceof Spinner)return v;
         if("tile".equals(label)&&v instanceof MotionTile&&((MotionTile)v).isRunning())return v;
         if(label!=null&&v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return v;
         if(v instanceof ViewGroup){
@@ -86,6 +87,64 @@ public class FunctionalCheck extends Instrumentation {
             frame().recycle();
         }
     }
+    private void coachModes()throws Exception{
+        current="camera modes";
+        getUiAutomation().grantRuntimePermission(activity.getPackageName(),android.Manifest.permission.CAMERA);
+        LiveCoachActivity coach=(LiveCoachActivity)startActivitySync(new Intent(getTargetContext(),LiveCoachActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        View root=coach.getWindow().getDecorView();
+        String[] moves={"squat","push","pull","dip","gymcurl"};
+        for(int i=0;i<5;i++){
+            int index=i;
+            ui(()->((Spinner)find(root,"spinner")).setSelection(index));
+            SystemClock.sleep(650);
+            ui(()->{View v=find(root,"tile");check(v!=null&&v.getContentDescription().toString().endsWith(moves[index]),"camera mode "+index);});
+        }
+        ui(coach::finish);
+        SystemClock.sleep(750);
+    }
+    private void catalogue()throws Exception{
+        for(ExerciseMedia.Item item:ExerciseMedia.ITEMS){
+            current=item.id;
+            android.graphics.drawable.Drawable clip=android.graphics.ImageDecoder.decodeDrawable(
+                android.graphics.ImageDecoder.createSource(activity.getAssets(),"coach/"+item.id+".webp"));
+            check(clip instanceof android.graphics.drawable.AnimatedImageDrawable,"animated WebP "+item.id);
+            ((android.graphics.drawable.AnimatedImageDrawable)clip).stop();
+            screen("showExercise",item);
+            ui(()->((CoachView)find(null)).seek(0));
+            SystemClock.sleep(485);
+            Bitmap a=frame();
+            if(a==null||a.getPixel(0,0)==0){
+                SystemClock.sleep(1100);
+                a=frame();
+            }
+            check(a!=null&&a.getPixel(0,0)!=0,"no rendered frame "+item.id);
+            boolean changed=false;
+            for(double phase:new double[]{.38,.68,.85}){
+                ui(()->((CoachView)find(null)).seek(phase));
+                SystemClock.sleep(260);
+                Bitmap b=frame();
+                changed=b!=null&&!b.sameAs(a);
+                if(b!=null)b.recycle();
+                if(changed)break;
+            }
+            a.recycle();
+            check(changed,"static pose "+item.id);
+        }
+    }
+    private void checkCover()throws Exception{
+        File chosen=new File(activity.getCacheDir(),"fixture.png");
+        try(InputStream source=activity.getAssets().open("cards/run.png");FileOutputStream stream=new FileOutputStream(chosen)){
+            byte[] buf=new byte[4096];int n;
+            while((n=source.read(buf))!=-1)stream.write(buf,0,n);
+        }
+        SharedPreferences prefs=activity.getSharedPreferences("settings",0);
+        prefs.edit().putString("home",android.net.Uri.fromFile(chosen).toString()).apply();
+        screen("showSettings");screen("showHome");
+        ui(()->check(((Bitmap)call("heroImage")).getWidth()>300,"selected cover"));
+        prefs.edit().remove("home").apply();
+        screen("showHome");
+        ui(()->check(((Bitmap)call("heroImage")).getWidth()==1,"original cover restored"));
+    }
     private void location(OutdoorTracker tracker,double lat,float accuracy,long age){
         ui(()->{
             android.location.Location l=new android.location.Location("gps");
@@ -120,6 +179,8 @@ public class FunctionalCheck extends Instrumentation {
         screen("showSavedRoute",new JSONObject().put("outdoor",data).put("sport","Бег"));
         ui(()->{click("+");click("−");click("Весь маршрут");});
         SystemClock.sleep(350);screenshot("route");
+        screen("showRunDashboard");
+        ui(()->{click("Следить за движением");click("Весь маршрут");});
         ui(()->{
             HeartMonitor monitor=new HeartMonitor(activity,()->{});
             monitor.afterPermission();
@@ -157,7 +218,8 @@ public class FunctionalCheck extends Instrumentation {
             ui(()->check(find(null)==null&&find("tile")==null&&find("Войти в АНТИСКУФ")!=null,"static cover"));
             screen("showHome");
             ui(()->check(find(null)==null&&find("tile")==null,"static home"));
-            for(String name:new String[]{"Подтягивания","Брусья","Отжимания","Приседания","Бег","Коньковый ход","Жим гантелей лёжа"})motion(name);
+            checkCover();
+            for(String name:new String[]{"Подтягивания","Подтягивания широким хватом","Подтягивания узким хватом","Брусья","Отжимания","Приседания","Бег","Коньковый ход","Жим гантелей лёжа"})motion(name);
             String[] sections={"showHome","showHomeExtras","showSports","showGuidePlans","showPlan","showCoach","showRecovery","showHistory","showRecords","showConsistencyChallenges","showExerciseProgress","showExercises","showMuscleMap","showHealthHub","showFitness","showHeart","showNutrition","showNutritionProfile","showPersonalMenu","showShopping","showFoodCatalog","showWaterWeight","showHabits","showMotivation","showAssistant","showBodyCoach","showPhotoDiary","showOutdoorCoach","showCustomCircuit","showBackup","showSettings","showRestPage","showRunningPrograms","showSkiPrograms","showSkiBeginner"};
             for(String n:sections)screen(n);
             screen("showSportLab",false,7);screen("showSportLab",true,30);screen("showWeekMenu",0);
@@ -168,6 +230,7 @@ public class FunctionalCheck extends Instrumentation {
             SystemClock.sleep(950);
             ui(()->check(find("tile")!=null,"no playing preview"));
             screenshot("catalogue");
+            for(int i=0;i<28;i++)if(i!=8)screen("showGuideOverview",i,i/4);
             screen("showWaterWeight");
             ui(()->{click("+ 250 мл");check(find("Выпито воды: 250 мл")!=null,"water");});
             screen("showCustomCircuit");
@@ -201,7 +264,9 @@ public class FunctionalCheck extends Instrumentation {
             JSONObject saved=new JSONObject(new String(java.nio.file.Files.readAllBytes(backup.toPath()),"UTF-8")).getJSONObject("data");
             check(new JSONArray(saved.getString("history")).length()==2&&saved.has("custom_circuit"),"backup");
             gps();
-            out.putString("stream","CHECK_PASSED "+screens+" screen openings; 7 changing 3D textures; player controls, photo mode, water, circuit, timer, diary, backup, 3 PNG exports, GPS filtering, map, BLE denial, static cover, animated tiles\n");
+            catalogue();
+            coachModes();
+            out.putString("stream","CHECK_PASSED "+screens+" screen openings; 78 changing 3D textures and animated WebPs, 9 real-time playback checks; player controls, photo mode, water, circuit, timer, diary, backup, 3 PNG exports, GPS filtering, map, BLE denial, static cover, animated tiles, 5 camera mode selectors\n");
             finish(Activity.RESULT_OK,out);
         }catch(Throwable failure){
             String detail=current+" "+android.util.Log.getStackTraceString(failure);

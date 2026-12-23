@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
     private final String[] guideNames={"Старт 40+","Турники и брусья","Всё тело","АНТИСКУФ • Сила и выносливость","Круговой старт 40+","Круговая тренировка • продвинутый уровень","Домашний круг без снарядов","Турник и упражнения с собственным весом","Мой комплекс","Турник • подготовка","Брусья • контроль и сила","Грудь и трицепс • дома","Ноги и баланс • 40+","Подготовка к лыжам и бегу","Корпус • устойчивость","Лёгкий круг • возвращение в спорт","Турники и брусья • техника","Зал • Full body","Зал • Upper (верх)","Зал • Lower (низ)","Зал • Грудь и трицепс","Зал • Спина и бицепс","Зал • Ноги и ягодицы","Зал • Плечи и корпус","Зал • Лёгкий старт 40+","Фитнес • Всё тело","Фитнес • Мягкий круг","Фитнес • Баланс и корпус"};
     private final int[][] guideTargets={{3,6,8,15},{5,5,10,12,25},{12,12,8,25},{9,12,12,15,10,20},{6,6,10,10},{6,8,10,10,6,12},{5,6,6,4,8},{3,6,8,8},{5,6},{5,6,3},{4,6,5},{6,5,4},{8,6,8,10},{8,6,10,8},{8,6,8},{5,5,6,6},{3,4,6,5},{8,8,8,8},{8,8,8,8},{8,8,8,10},{8,10,8},{8,8,10},{8,8,8},{8,8,8,6},{6,6,6},{8,6,8,10},{5,5,6,6},{6,8,6}};
     private static final int CUSTOM_PLAN=8;
-    private boolean packReady(){return assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
+    private boolean packReady(){return prefs.contains("home")||assetExists("personal/approved_hero.jpg")||assetExists("personal/pointing.jpg")||assetExists("personal/cover.jpg")||new File(getFilesDir(),"personal/cover.jpg").isFile();}
     private boolean assetExists(String name){try(InputStream in=LegacyMedia.open(this,name)){return true;}catch(Exception e){return false;}}
     private long started = 0, accumulated = 0;
     private boolean session = false, firstPulse = false, foreground = false;
@@ -228,7 +228,8 @@ public class MainActivity extends Activity {
         sportTile(title,"Техника • мышцы • ошибки","motion/"+id+".jpg",accent,()->{ExerciseMedia.Item item=ExerciseMedia.find(title);if(item!=null)showExercise(item);else showExerciseCategory(category);});
     }
     private Bitmap heroImage(){
-        Bitmap still=assetBitmap("personal/approved_hero.jpg");
+        Bitmap still=selectedPhoto("home");
+        if(still==null)still=assetBitmap("personal/approved_hero.jpg");
         if(still==null)still=assetBitmap("personal/pointing.jpg");
         if(still==null)still=assetBitmap("personal/cover.jpg");
         if(still==null)still=localBitmap("cover.jpg");
@@ -1051,7 +1052,8 @@ public class MainActivity extends Activity {
     private Bitmap renderCard(JSONObject result,String caption,String author,boolean personal){
         Bitmap art=null;
         if(personal){
-            art=assetBitmap("personal/face.jpg");
+            if(result!=null&&!result.has("outdoor"))art=selectedPhoto("training");
+            if(art==null)art=assetBitmap("personal/face.jpg");
             if(art==null)art=localBitmap("face.jpg");
             if(art==null)art=assetBitmap("personal/motivation.jpg");
         }
@@ -1353,9 +1355,13 @@ public class MainActivity extends Activity {
     }
     private void showSkiBeginner(){
         page=3;begin();heading("ПЕРВЫЙ ВЫХОД","Учимся на ровном участке, а не на спуске");
+        ExerciseMedia.Item balance=ExerciseMedia.find("Скольжение без палок");
+        preview(balance,165,()->showExercise(balance,this::showSkiBeginner));
         skiLesson("1. Подготовка","Проверь ботинки, крепления и палки. Для классики нужна лыжня; для конька — широкая укатанная трасса. Одежда по погоде.","Начинать на крутом или обледенелом участке, использовать неподходящие лыжи.");
         skiLesson("2. Стойка","Стопы устойчивы, колени и голеностопы мягко согнуты. Корпус слегка наклонён вперёд от голеностопов. Смотри по ходу движения.","Прямые жёсткие колени, вес на пятках, взгляд только вниз.");
         skiLesson("3. Баланс без палок","Переноси вес с одной ноги на другую, начни с коротких шагов. Попробуй короткое скольжение на одной лыже рядом с устойчивой опорой.","Гнаться за длиной скольжения и скоростью, пока нет равновесия.");
+        ExerciseMedia.Item brake=ExerciseMedia.find("Торможение плугом");
+        preview(brake,165,()->showExercise(brake,this::showSkiBeginner));
         skiLesson("4. Остановка","На пологом учебном участке потренируй торможение плугом под контролем инструктора: носки лыж ближе, пятки шире, давление на внутренние рёбра. Не допускай скрещивания носков.","Выходить на спуск, пока не умеешь останавливаться и поворачивать.");
         button("Урок классического хода",YELLOW,()->showSkiTechnique(false));button("Урок конькового хода",BLUE,()->showSkiTechnique(true));addRestControls();button("К лыжным программам",PURPLE,this::showSki);
     }
@@ -1576,7 +1582,7 @@ public class MainActivity extends Activity {
                     if(hasPhotoMotion(item))ids.add(item.id);
                 }
                 runOnUiThread(()->{
-                    if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Медиатека").setMessage("Найдено упражнений с кадрами или GIF: "+ids.size()+". Проверено наличие файлов, без оценки качества движений.").setPositiveButton("Закрыть",null).show();
+                    if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Медиатека").setMessage("Встроено 3D-демонстраций: "+ExerciseMedia.ITEMS.length+". Упражнений с фото или GIF из медиатеки: "+ids.size()+".").setPositiveButton("Закрыть",null).show();
                 });
             }).start();
         });
@@ -1593,7 +1599,10 @@ public class MainActivity extends Activity {
         button("Проверить звонок отдыха",BLUE,this::restBell);
         button("Отдых по умолчанию: "+prefs.getInt("default_rest",60)+" сек",PURPLE,()->chooseRest(false));
         if(packReady())button("Посмотреть семейную заставку",PURPLE,this::showSplash);
+        showPhoto("home");
         button("Выбрать главную обложку",YELLOW,() -> pickPhoto(PICK_HOME));
+        showPhoto("training");
+        text("Выбранное тренировочное фото появится в предпросмотре итоговой карточки силовой тренировки.",14,MUTED,false);
         button("Выбрать фото для силовых тренировок",BLUE,() -> pickPhoto(PICK_TRAINING));
         button("Убрать главную обложку",MUTED,() -> {prefs.edit().remove("home").apply(); showSettings();});
         button("Убрать тренировочное фото",MUTED,() -> {prefs.edit().remove("training").apply(); showSettings();});
@@ -1638,20 +1647,35 @@ public class MainActivity extends Activity {
         } catch(Exception e) {Toast.makeText(this,"Не удалось сохранить доступ к фото. Выбери другое.",Toast.LENGTH_LONG).show();}
         showSettings();
     }
-    private void showPhoto(String key) {
-        String value=prefs.getString(key,null); if(value==null) return;
+    private Bitmap selectedPhoto(String key){
+        String value=prefs.getString(key,null);
+        if(value==null)return null;
         Uri uri=Uri.parse(value);
-        try {
-            BitmapFactory.Options opts=new BitmapFactory.Options(); opts.inJustDecodeBounds=true;
+        try{
+            if(Build.VERSION.SDK_INT>=28){
+                return android.graphics.ImageDecoder.decodeBitmap(
+                    android.graphics.ImageDecoder.createSource(getContentResolver(),uri),(decoder,info,source)->{
+                        int side=Math.max(info.getSize().getWidth(),info.getSize().getHeight());
+                        decoder.setTargetSampleSize(Math.max(1,(side+1599)/1600));
+                        decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                    });
+            }
+            BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
             try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opts);}
-            if(opts.outWidth<=0 || opts.outHeight<=0) return;
-            opts.inSampleSize=1; while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1600) opts.inSampleSize*=2;
-            opts.inJustDecodeBounds=false; Bitmap bitmap;
-            try(InputStream in=getContentResolver().openInputStream(uri)){bitmap=BitmapFactory.decodeStream(in,null,opts);}
-            if(bitmap==null) return;
-            ImageView image=new ImageView(this); image.setImageBitmap(bitmap); image.setAdjustViewBounds(true); image.setMaxHeight(dp(420)); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            image.setContentDescription(key.equals("home")?"Главная обложка":"Фото тренера"); content.addView(image,new LinearLayout.LayoutParams(-1,-2));
-        } catch(Exception e){text("Фото недоступно — выбери его повторно в настройках.",14,MUTED,false);}
+            if(opts.outWidth<=0||opts.outHeight<=0)return null;
+            opts.inSampleSize=1;while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1600)opts.inSampleSize*=2;
+            opts.inJustDecodeBounds=false;
+            try(InputStream in=getContentResolver().openInputStream(uri)){return BitmapFactory.decodeStream(in,null,opts);}
+        }catch(Exception e){return null;}
+    }
+    private void showPhoto(String key){
+        if(!prefs.contains(key))return;
+        Bitmap bitmap=selectedPhoto(key);
+        if(bitmap==null){text("Фото недоступно. Выбери его повторно в настройках.",14,MUTED,false);return;}
+        ImageView image=new ImageView(this);
+        image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);image.setMaxHeight(dp(420));image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setContentDescription(key.equals("home")?"Главная обложка":key.equals("training")?"Тренировочное фото":"Фото из дневника");
+        content.addView(image,new LinearLayout.LayoutParams(-1,-2));
     }
     private void pickPack(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_PACK);
@@ -1766,7 +1790,12 @@ public class MainActivity extends Activity {
             EditText dip=circuitField("Максимум отжиманий на брусьях (например, 20)",prefs.getInt("coach_dip",20));
             button("Подобрать рабочие повторения • 60 % от максимума",BLUE,()->{try{int a=circuitNumber(pull,1,100),b=circuitNumber(dip,1,150);targets[0].setText(""+Math.max(1,(int)Math.floor(a*.6)));targets[1].setText(""+Math.max(1,(int)Math.floor(b*.6)));}catch(Exception ex){Toast.makeText(this,"Укажи реальные максимумы",Toast.LENGTH_SHORT).show();}});
         }
-        for(int i=0;i<targets.length;i++)targets[i]=circuitField((i+1)+". "+guidePlans[id][i]+(guidePlans[id][i].equals("Выпады назад")?" • повторения на обе ноги":" • повторения"),preset==null?guideTargets[id][i]:preset[i]);
+        for(int i=0;i<targets.length;i++){
+            String name=guidePlans[id][i];
+            targets[i]=circuitField((i+1)+". "+name+(name.equals("Выпады назад")?" • повторения на обе ноги":name.equals("Планка")?" • секунды":" • повторения"),preset==null?guideTargets[id][i]:preset[i]);
+            ExerciseMedia.Item item=ExerciseMedia.find(name);
+            if(item!=null)content.addView(new MotionTile(this,item.id),new LinearLayout.LayoutParams(-1,dp(110)));
+        }
         button("НАЧАТЬ ТРЕНИРОВКУ ПОСЛЕ РАЗМИНКИ",YELLOW,()->{try{
             int n=circuitNumber(rounds,1,5),s=circuitNumber(rest,30,300),c=circuitNumber(between,60,600);int[] t=new int[targets.length];for(int i=0;i<t.length;i++)t[i]=circuitNumber(targets[i],1,100);
             if(session||guidedPlan>=0){showTimer();return;}
@@ -1794,7 +1823,18 @@ public class MainActivity extends Activity {
         android.widget.Spinner[] choices=new android.widget.Spinner[6];EditText[] reps=new EditText[6];
         String[] labels=options.toArray(new String[0]);
         for(int i=0;i<6;i++){final int index=i;JSONObject entry=entries==null?null:entries.optJSONObject(i);String def=i==0?"Отжимания от стены":i==1?"Приседания к стулу":"Не использовать";String name=entry!=null?entry.optString("name"):entries==null?def:"Не использовать";
-            inPanel(BLUE,()->{text("Упражнение "+(index+1),17,WHITE,true);choices[index]=trainerChoice(labels,Math.max(0,options.indexOf(name)));reps[index]=circuitField("Повторения (для планки — секунды)",entry==null?5:entry.optInt("count",5));});
+            inPanel(BLUE,()->{text("Упражнение "+(index+1),17,WHITE,true);choices[index]=trainerChoice(labels,Math.max(0,options.indexOf(name)));
+                FrameLayout pose=new FrameLayout(this);
+                content.addView(pose,new LinearLayout.LayoutParams(-1,-2));
+                choices[index].setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+                    public void onNothingSelected(android.widget.AdapterView<?> parent){pose.removeAllViews();}
+                    public void onItemSelected(android.widget.AdapterView<?> parent,View view,int pos,long id){
+                        pose.removeAllViews();
+                        ExerciseMedia.Item item=ExerciseMedia.find(options.get(pos));
+                        if(item!=null)pose.addView(new MotionTile(MainActivity.this,item.id),new FrameLayout.LayoutParams(-1,dp(126)));
+                    }
+                });
+                reps[index]=circuitField("Повторения (для планки — секунды)",entry==null?5:entry.optInt("count",5));});
         }
         button("СОХРАНИТЬ КОМПЛЕКС",BLUE,()->saveCustomCircuit(choices,reps,options,rounds,rest,between,false));button("СОХРАНИТЬ И НАЧАТЬ ПОСЛЕ РАЗМИНКИ",YELLOW,()->saveCustomCircuit(choices,reps,options,rounds,rest,between,true));
         text("Начинай с посильного объёма. Комплекс хранится на этом телефоне и включается в резервную копию.",14,MUTED,false);button("К готовым программам",BLUE,this::showGuidePlans);button("На главную",MUTED,this::showHome);
@@ -1822,6 +1862,10 @@ public class MainActivity extends Activity {
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(guidePlans[guidedPlan].length*guideSetTarget());progress.setProgress(guidedSetsDone);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));content.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
         heart=text(monitor.pulseText(),25,BLUE,true);heartStatus=text(monitor.status(),14,MUTED,false);
         guideTitle=text(guidedRest?"ОТДЫХ • дальше "+currentExercise():currentExercise(),26,YELLOW,true);
+        if(guidedRest){
+            ExerciseMedia.Item next=ExerciseMedia.find(currentExercise());
+            preview(next,140,()->showExercise(next,this::showGuide));
+        }
         if(!guidedRest){ExerciseMedia.Item item=ExerciseMedia.find(currentExercise());addMotion(item,260);muscleText(item);if(item!=null){text("✓ "+item.good,15,0xff9bf8c2,false);text("✕ "+item.bad,15,0xffff8290,false);}}
         guideRing=addRing("ПОДХОД / ОТДЫХ");guideClock=text("",1,MUTED,false);guideClock.setVisibility(View.GONE);
         if(!guidedRest){boolean plank=currentExercise().equals("Планка");text(plank?"Время удержания, с":currentExercise().equals("Выпады назад")?"Укажи общее число повторений на обе ноги":"Укажи фактическое количество повторений",15,MUTED,false);
