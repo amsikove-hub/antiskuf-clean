@@ -35,6 +35,7 @@ final class LogicTest {
   check(!CoachData.reduceToday(0,3,72L*3600000,0,0,0,0),"old heavy");
   check(CoachData.reduceToday(0,0,0,120L*60000,80L*60000,3,3),"volume flag");
   check(!CoachData.reduceToday(0,0,0,120L*60000,20L*60000,3,1),"not enough baseline");
+  RepCounter counter=new RepCounter(110,155);long t=0;for(double a:new double[]{170,90,170})for(int i=0;i<8;i++){counter.accept(a,t);t+=100;}check(counter.count()==1,"full rep");counter.lost();for(int i=0;i<8;i++){counter.accept(90,t);t+=100;}for(int i=0;i<8;i++){counter.accept(170,t);t+=100;}check(counter.count()==1,"no incomplete rep after tracking lost");near(RepCounter.angle(0,1,0,0,1,0),90);
   System.out.println("PASS: "+checks+" assertions");
  }
 }

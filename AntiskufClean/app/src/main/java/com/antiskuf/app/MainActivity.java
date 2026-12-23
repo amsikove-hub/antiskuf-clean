@@ -365,6 +365,7 @@ public class MainActivity extends Activity {
         button("СПРОСИТЬ ПОМОЩНИКА",YELLOW,()->{String q=query.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Напиши вопрос или выбери тему",Toast.LENGTH_SHORT).show();return;}showAssistantQuestion(q);});
         if(!question.trim().isEmpty())addAssistantAnswer(question);
         compactRow(new String[]{"Спорт-аналитика","Анализ фото"},new Runnable[]{()->showSportLab(false,7),this::showBodyCoach});
+        button("ЖИВОЙ ТРЕНЕР • камера",YELLOW,()->{if(session||guidedPlan>=0){new AlertDialog.Builder(this).setMessage("Сначала заверши активную тренировку. Камера пока работает в отдельном режиме.").setPositiveButton("К тренировке",(d,x)->showTimer()).setNegativeButton("Отмена",null).show();return;}startActivity(new Intent(this,LiveCoachActivity.class));});
         button("Фотодневник • до и после",BLUE,this::showPhotoDiary);
         compactRow(new String[]{"Карта мышц","Бег и лыжи"},new Runnable[]{this::showMuscleMap,this::showOutdoorCoach});
         text("БЫСТРЫЕ ВОПРОСЫ",18,BLUE,true);

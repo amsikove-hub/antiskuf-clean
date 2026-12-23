@@ -1,0 +1,53 @@
+package com.antiskuf.app;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.PointF;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.*;
+import androidx.activity.ComponentActivity;
+import androidx.camera.core.*;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.core.content.ContextCompat;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.pose.*;
+import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions;
+import java.util.concurrent.Executor;
+public final class LiveCoachActivity extends ComponentActivity {
+ private PreviewView preview;private TextView count,tip;private Button toggle;private PoseDetector detector;
+ private ProcessCameraProvider provider;private ImageAnalysis analysis;private RepCounter counter=new RepCounter(110,155);
+ private boolean running=false,closed=false;private int exercise=0,epoch;private long lastFrame;private final int BG=0xff0b0b16,BLUE=0xff34b9ff,YELLOW=0xffede44d;
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(12),dp(10),dp(12),dp(10));setContentView(root);
+  label(root,"♛ ЖИВОЙ ТРЕНЕР",22,YELLOW);LinearLayout choices=new LinearLayout(this);root.addView(choices);btn(choices,"Приседания",()->choose(0));btn(choices,"Отжимания",()->choose(1));
+  preview=new PreviewView(this);preview.setScaleType(PreviewView.ScaleType.FIT_CENTER);root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+  count=label(root,"0",52,YELLOW);tip=label(root,"Поставь телефон сбоку. В кадре должен быть один человек целиком.",16,Color.WHITE);
+  LinearLayout controls=new LinearLayout(this);root.addView(controls);toggle=btn(controls,"Начать",()->{if(running)pause();else{running=true;counter.lost();epoch++;toggle.setText("Пауза");tip.setText("Займи исходное положение.");}});btn(controls,"Сброс",()->choose(exercise));btn(controls,"Выход",this::finish);
+  label(root,"Пробный режим: оценивается угол сустава, не вся техника. Видео не записывается.",12,0xffb4b1c8);
+  detector=PoseDetection.getClient(new PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build());
+  if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)startCamera();else requestPermissions(new String[]{Manifest.permission.CAMERA},91);
+ }
+ private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ private TextView label(LinearLayout root,String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(4),0,dp(4));root.addView(t,new LinearLayout.LayoutParams(-1,-2));return t;}
+ private Button btn(LinearLayout row,String title,Runnable action){Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff263550));row.addView(b,new LinearLayout.LayoutParams(0,dp(52),1));b.setOnClickListener(v->action.run());return b;}
+ private void choose(int mode){pause();exercise=mode;counter=mode==0?new RepCounter(110,155):new RepCounter(100,155);count.setText("0");tip.setText(mode==0?"Приседания: камера сбоку, видны таз, колено и стопа.":"Отжимания: камера сбоку, видны плечо, локоть, кисть, таз и стопы.");}
+ private void pause(){running=false;epoch++;counter.lost();if(toggle!=null)toggle.setText("Начать");}
+ @Override public void onRequestPermissionsResult(int code,String[] p,int[] r){super.onRequestPermissionsResult(code,p,r);if(code==91){if(r.length>0&&r[0]==PackageManager.PERMISSION_GRANTED)startCamera();else{tip.setText("Для анализа необходимо разрешение камеры.");toggle.setEnabled(false);}}}
+ private void startCamera(){Executor main=ContextCompat.getMainExecutor(this);var future=ProcessCameraProvider.getInstance(this);future.addListener(()->{if(closed)return;try{provider=future.get();Preview p=new Preview.Builder().build();p.setSurfaceProvider(preview.getSurfaceProvider());analysis=new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new android.util.Size(640,480)).build();analysis.setAnalyzer(main,this::analyze);CameraSelector camera=provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)?CameraSelector.DEFAULT_FRONT_CAMERA:CameraSelector.DEFAULT_BACK_CAMERA;provider.bindToLifecycle(this,camera,p,analysis);}catch(Exception e){tip.setText("Камера недоступна на этом устройстве.");toggle.setEnabled(false);}},main);}
+ @androidx.camera.core.ExperimentalGetImage
+ private void analyze(ImageProxy proxy){long now=SystemClock.elapsedRealtime();if(closed||!running||now-lastFrame<90||proxy.getImage()==null){proxy.close();return;}lastFrame=now;final int request=epoch;
+  try{detector.process(InputImage.fromMediaImage(proxy.getImage(),proxy.getImageInfo().getRotationDegrees())).addOnSuccessListener(pose->{if(!closed&&running&&epoch==request)updatePose(pose,now);}).addOnFailureListener(e->{if(!closed&&running&&epoch==request){counter.lost();tip.setText("Не удалось распознать движение.");}}).addOnCompleteListener(t->proxy.close());}catch(Exception e){proxy.close();counter.lost();}
+ }
+ private PoseLandmark point(Pose p,int id){PoseLandmark a=p.getPoseLandmark(id);return a!=null&&a.getInFrameLikelihood()>=.8f?a:null;}
+ private double joint(Pose p,int a,int b,int c){PoseLandmark x=point(p,a),y=point(p,b),z=point(p,c);if(x==null||y==null||z==null)return Double.NaN;PointF u=x.getPosition(),v=y.getPosition(),w=z.getPosition();return RepCounter.angle(u.x,u.y,v.x,v.y,w.x,w.y);}
+ private void updatePose(Pose p,long now){double left=exercise==0?joint(p,23,25,27):joint(p,11,13,15);double right=exercise==0?joint(p,24,26,28):joint(p,12,14,16);double angle=Double.isFinite(left)?left:right;
+  if(!Double.isFinite(angle)){counter.lost();tip.setText("Потеряны ориентиры. Поправь камеру.");return;}
+  if(exercise==1){double body=Double.isFinite(left)?joint(p,11,23,27):joint(p,12,24,28);if(!Double.isFinite(body)||body<145){counter.lost();tip.setText("Выстрой корпус ровнее. Повтор пока не засчитан.");return;}}
+  int n=counter.accept(angle,now);String value=Integer.toString(n);if(!value.contentEquals(count.getText()))count.setText(value);String msg=counter.stage()==0?"Займи исходное положение.":counter.stage()==1?"Опускайся подконтрольно, без боли.":"Плавно вернись в исходное положение.";if(!msg.contentEquals(tip.getText()))tip.setText(msg);
+ }
+ @Override protected void onPause(){pause();super.onPause();}
+ @Override protected void onDestroy(){closed=true;pause();if(analysis!=null)analysis.clearAnalyzer();if(provider!=null)provider.unbindAll();if(detector!=null)detector.close();super.onDestroy();}
+}
