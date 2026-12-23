@@ -1,23 +1,28 @@
 name: Android launch check
 on:
-  workflow_run:
-    workflows: ['ANTISKUF APK']
-    types: [completed]
+  push:
     branches: [release-031]
+  workflow_dispatch:
 permissions:
   actions: read
   contents: read
 jobs:
   launch:
-    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
-          name: ANTISKUF-031-test
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build current commit for the emulator
+        run: |
+          gradle -p AntiskufClean :app:assembleDebug -PmigrationBuild=true
+          cp AntiskufClean/app/build/outputs/apk/debug/app-debug.apk ANTISKUF-0.31-test.apk
       - name: Enable hardware acceleration
         run: sudo chown $(whoami) /dev/kvm
       - name: Start app on Android 14
