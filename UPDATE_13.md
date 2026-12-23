@@ -1,0 +1,2 @@
+# Motivation
+Dedicated motivation section, 12 original themed articles, 7 sourced quotes in Russian translation, weekly and total saved sessions, persistent per-session achievement article and actual recorded metrics. Source links are optional; text available offline. Personal assets retained locally.

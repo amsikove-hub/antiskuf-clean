@@ -184,6 +184,7 @@ public class MainActivity extends Activity {
         button("Упражнения • видео и техника",BLUE,this::showExercises);
         button("БЕГ • техника и программы",YELLOW,this::showRunning);
         button("Моя тренированность • МПК",PURPLE,this::showFitness);
+        button("МОТИВАЦИЯ • МОИ ПОБЕДЫ",YELLOW,this::showMotivation);
         addRestControls();
         inPanel(PURPLE,()->{
             text("ПЛАН НА СЕГОДНЯ",19,WHITE,true);text(done()*20+"%  •  "+done()+" из 5 действий",27,YELLOW,true);
@@ -273,14 +274,54 @@ public class MainActivity extends Activity {
     }
     private JSONArray history(){try{return new JSONArray(prefs.getString("history","[]"));}catch(Exception e){return new JSONArray();}}
     private void saveHistory(long duration){
-        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport())item.put("outdoor",outdoor.snapshot(duration));if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);}next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++)next.put(previous.getJSONObject(i));prefs.edit().putString("history",next.toString()).apply();}catch(Exception ignored){}
+        try{JSONArray previous=history(),next=new JSONArray();JSONObject item=new JSONObject();item.put("sport",sport);item.put("date",System.currentTimeMillis());item.put("duration",duration);item.put("avg",pulseCount==0?0:Math.round((double)pulseSum/pulseCount));item.put("max",pulseMax);if(isOutdoorSport())item.put("outdoor",outdoor.snapshot(duration));if(guidedPlan>=0){item.put("sets",guidedSetsDone);item.put("reps",guidedRepsDone);}int number=prefs.getInt("workout_count",previous.length())+1;item.put("motivation_number",number);prefs.edit().putInt("workout_count",number).apply();next.put(item);for(int i=0;i<Math.min(previous.length(),199);i++)next.put(previous.getJSONObject(i));prefs.edit().putString("history",next.toString()).apply();}catch(Exception ignored){}
+    }
+    private void addLatestAchievement(){
+        JSONObject j=history().optJSONObject(0);if(j!=null)addAchievement(j);
+    }
+    private void quoteCard(MotivationData.Quote q){
+        inPanel(MAGENTA,()->{
+            text("СЛОВА, КОТОРЫЕ ОСТАЮТСЯ",14,BLUE,true);
+            text("«"+q.ru+"»",23,WHITE,true);text(q.author,17,YELLOW,true);
+            text(q.origin,13,MUTED,false);text("Перевод на русский",12,MUTED,false);
+            button("Источник цитаты",BLUE,()->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(q.url)));}catch(Exception e){Toast.makeText(this,"Не удалось открыть источник",Toast.LENGTH_SHORT).show();}});
+        });
+    }
+    private void addAchievement(JSONObject j){
+        int n=j.optInt("motivation_number",0);long date=j.optLong("date",0);int seed=n>0?n:(int)(date/86400000L);
+        inPanel(YELLOW,()->{text("♛ ТЫ СДЕЛАЛ ЭТО!",30,YELLOW,true);
+            text(n>0?"СОХРАНЁННАЯ ТРЕНИРОВКА № "+n:"СОХРАНЁННАЯ ТРЕНИРОВКА",14,BLUE,true);
+            text(j.optString("sport")+" • "+formatTime(j.optLong("duration")),21,WHITE,true);
+            if(j.has("sets"))text(j.optInt("sets")+" подходов • "+j.optInt("reps")+" повторений",20,YELLOW,true);
+            JSONObject o=j.optJSONObject("outdoor");if(o!=null)text(OutdoorTracker.summary(o),17,BLUE,true);
+            text(MotivationData.title(j.optString("sport")),23,WHITE,true);
+            text(MotivationData.article(j.optString("sport"),seed),17,WHITE,false);
+            text(MotivationData.closing(seed),18,YELLOW,true);
+        });
+        quoteCard(MotivationData.quote(seed));
+        button("Вся мотивация",PURPLE,this::showMotivation);
+    }
+    private void showAchievement(JSONObject j){page=3;begin();heading("МОЯ ПОБЕДА","Твой результат, твоя история");addAchievement(j);button("К дневнику",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);}
+    private void showMotivation(){
+        page=3;begin();heading("МОТИВАЦИЯ","Дисциплина • характер • движение");
+        if(packReady())showLocalPhoto("face.jpg");
+        JSONArray all=history();int count=prefs.getInt("workout_count",all.length());long week=0,now=System.currentTimeMillis();int recent=0;
+        for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&now-j.optLong("date")>=0&&now-j.optLong("date")<7L*86400000){recent++;week+=j.optLong("duration");}}
+        final long total=week;final int done=recent;
+        inPanel(BLUE,()->{text("ТВОИ ПОБЕДЫ",20,BLUE,true);text(count+" сохранённых тренировок",26,YELLOW,true);text("За последние 7 дней: "+done+" • "+formatTime(total),16,WHITE,false);text("Не соревнование с чужим возрастом. Твой собственный путь.",16,WHITE,false);});
+        if(all.length()>0)button("Последняя победа",YELLOW,()->showAchievement(all.optJSONObject(0)));
+        int today=(int)(now/86400000L);quoteCard(MotivationData.quote(today));
+        text("МОТИВАЦИОННЫЕ СТАТЬИ",20,BLUE,true);
+        for(String topic:MotivationData.TOPICS){button(MotivationData.title(topic),PURPLE,()->{page=3;begin();heading(MotivationData.title(topic),"АНТИСКУФ • собственный текст");text(MotivationData.article(topic,today),19,WHITE,false);text(MotivationData.closing(today),18,YELLOW,true);button("К мотивации",YELLOW,this::showMotivation);});}
+        button("Цитаты спортсменов и писателей",BLUE,()->{page=3;begin();heading("ЦИТАТЫ","С указанием источника");for(MotivationData.Quote q:MotivationData.QUOTES)quoteCard(q);button("К мотивации",YELLOW,this::showMotivation);});
+        button("Мой дневник",BLUE,this::showHistory);button("На главную",YELLOW,this::showHome);
     }
     private void showHistory(){
         page=3;begin();heading("Мой прогресс","Реальные сохранённые тренировки на этом телефоне");
         JSONArray list=history();long total=0;for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null)total+=item.optLong("duration");}
         final long sum=total;inPanel(PURPLE,()->{text(list.length()+" тренировок",30,YELLOW,true);text("Общее время: "+formatTime(sum),19,WHITE,true);});
         if(list.length()==0)text("Пока нет завершённых тренировок. Начни первую!",16,MUTED,false);
-        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
+        for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item==null)continue;inPanel(BLUE,()->{text(item.optString("sport"),20,WHITE,true);text(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.getDefault()).format(new java.util.Date(item.optLong("date")))+"  •  "+formatTime(item.optLong("duration")),16,BLUE,false);if(item.has("outdoor")){JSONObject data=item.optJSONObject("outdoor");if(data!=null){text(OutdoorTracker.summary(data),16,YELLOW,true);button("Маршрут и показатели",BLUE,()->showSavedRoute(item));}}if(item.has("sets"))text("Подходы: "+item.optInt("sets")+" • Повторения: "+item.optInt("reps"),15,WHITE,false);button("Моя победа • статья и цитата",PURPLE,()->showAchievement(item));text(item.optInt("avg")>0?"Пульс: средний "+item.optInt("avg")+" / макс. "+item.optInt("max")+" уд/мин":"Пульс не записан",15,MUTED,false);});}
         button("На главную",YELLOW,this::showHome);
     }
     private class PulseGraph extends View{
@@ -324,6 +365,7 @@ public class MainActivity extends Activity {
         text(pulseCount>0?"Пульс: средний "+Math.round((double)pulseSum/pulseCount)+" / макс. "+pulseMax+" уд/мин":"Пульс не записан",17,BLUE,true);
         if(isOutdoorSport())addOutdoorSummary(outdoor.snapshot(duration));
         text("Результат сохранён в дневнике.",19,BLUE,true);
+        addLatestAchievement();
         button("На главную",YELLOW,this::showHome);
         button("Мой прогресс",PURPLE,this::showHistory);button("Новая тренировка",BLUE,this::showSports);
     }
@@ -624,7 +666,7 @@ public class MainActivity extends Activity {
     }
     private void finishGuide(){
         if(guidedPlan<0)return;int sets=guidedSetsDone,reps=guidedRepsDone;long duration=elapsed();saveHistory(duration);prefs.edit().putLong("last_duration",duration).apply();guidedPlan=-1;guidedRunning=false;guidedRest=false;started=0;accumulated=0;session=false;vibrate(FINISH);speak("Тренировка завершена. Отличная работа.");
-        page=3;begin();heading("ТРЕНИРОВКА ЗАВЕРШЕНА","Результат сохранён");text("Подходы: "+sets,28,YELLOW,true);text("Повторения: "+reps,24,WHITE,true);text("Время занятия: "+formatTime(duration),21,BLUE,true);button("Мой прогресс",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);
+        page=3;begin();heading("ТРЕНИРОВКА ЗАВЕРШЕНА","Результат сохранён");text("Подходы: "+sets,28,YELLOW,true);text("Повторения: "+reps,24,WHITE,true);text("Время занятия: "+formatTime(duration),21,BLUE,true);addLatestAchievement();button("Мой прогресс",YELLOW,this::showHistory);button("На главную",BLUE,this::showHome);
     }
     private void showMotion(String name,String muscles,String technique,String mistakes){ExerciseMedia.Item item=ExerciseMedia.find(name);if(item!=null)showExercise(item);else showExercises();}
     private class MotionView extends View{
