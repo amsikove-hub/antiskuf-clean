@@ -1085,17 +1085,27 @@ public class MainActivity extends Activity {
         image.setImageBitmap(frames[0]);handler.postDelayed(new Runnable(){int index=1;public void run(){if(page!=5||isFinishing())return;if(index<9){if(frames[index]!=null)image.setImageBitmap(frames[index]);index++;handler.postDelayed(this,240);}else handler.postDelayed(()->{if(page==5&&!isFinishing())showHome();},600);}},240);
     }
     private void speak(String message){if(voice!=null&&voiceReady&&prefs.getBoolean("guide_voice",true))voice.speak(message,TextToSpeech.QUEUE_FLUSH,null,"guide"+SystemClock.elapsedRealtime());}
-    private void showGuidePlans(){
-        page=3;begin();heading("ГОТОВЫЕ ТРЕНИРОВКИ","Выбери программу и выполняй шаг за шагом");
-        if(guidedPlan>=0){button("Продолжить текущую программу",YELLOW,this::showGuide);}
-        button("ПЕРСОНАЛЬНЫЙ ТРЕНЕР",YELLOW,this::showCoach);button("Календарь тренировок",BLUE,()->showCalendar(0));button("МОЙ КОМПЛЕКС • конструктор",YELLOW,this::showCustomCircuit);
-        for(int i=0;i<guideNames.length;i++){if(i==CUSTOM_PLAN)continue;if(i==CUSTOM_PLAN+1)text("НОВЫЕ КОМПЛЕКСЫ • по цели",21,YELLOW,true);final int id=i;inPanel(i==1?MAGENTA:BLUE,()->{
-            text(guideNames[id],25,WHITE,true);text(id>=3?"КРУГОВОЙ КОМПЛЕКС • настрой повторения и отдых":id==0?"Начальный уровень • 2 подхода":id==1?"Подготовленный уровень • 3 подхода":"Средний уровень • 2 подхода",15,BLUE,true);
-            for(int j=0;j<guidePlans[id].length;j++)text(guidePlans[id][j]+" • "+guideTargets[id][j]+(guidePlans[id][j].equals("Планка")?" сек":" повт."),16,WHITE,false);
-            button("Открыть программу",YELLOW,()->prepareGuide(id));
+    private void showGuidePlans(){showGuidePlans(0);}
+    private void showGuidePlans(int requested){
+        page=3;begin();catalogToolbar(this::showHome);heading("ГОТОВЫЕ ТРЕНИРОВКИ","Короткие страницы • все программы сохранены");
+        if(guidedPlan>=0)button("Продолжить текущую программу",YELLOW,this::showGuide);
+        compactRow(new String[]{"ИИ-тренер","Мой комплекс","Календарь"},new Runnable[]{this::showAssistant,this::showCustomCircuit,()->showCalendar(0)});
+        final int perPage=4;java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();for(int i=0;i<guideNames.length;i++)if(i!=CUSTOM_PLAN)ids.add(i);
+        final int pages=Math.max(1,(ids.size()+perPage-1)/perPage),current=Math.max(0,Math.min(pages-1,requested));
+        text("ПРОГРАММЫ • "+(current+1)+" / "+pages,17,BLUE,true);
+        for(int p=current*perPage;p<Math.min(ids.size(),(current+1)*perPage);p++){final int id=ids.get(p);inPanel(id==1?MAGENTA:BLUE,()->{
+            text(guideNames[id],19,WHITE,true);text(guidePlans[id].length+" упражнений • "+(id>=3?"настраиваемый круг":id==1?"3 подхода":"2 подхода"),13,MUTED,false);
+            button("Открыть программу",YELLOW,()->showGuideOverview(id,current));
         });}
-        text("Выбирай посильные повторения. Не работай через боль, головокружение или выраженную одышку. Отдыхай дольше при необходимости.",14,MUTED,false);
-        button("Беговые программы",YELLOW,this::showRunning);button("Лыжные программы",BLUE,this::showSki);button("Другие виды спорта • свободная тренировка",BLUE,this::showSports);button("На главную",MUTED,this::showHome);
+        compactRow(new String[]{current==0?"Первая страница":"‹ Назад",(current+1)+"/"+pages,current==pages-1?"Последняя":"Далее ›"},new Runnable[]{()->showGuidePlans(current-1),()->{},()->showGuidePlans(current+1)});
+        compactRow(new String[]{"Беговые","Лыжные","Все виды спорта"},new Runnable[]{this::showRunning,this::showSki,this::showSports});
+        navBar(1);
+    }
+    private void showGuideOverview(int id,int listPage){
+        page=3;begin();catalogToolbar(()->showGuidePlans(listPage));heading(guideNames[id],"Состав программы");
+        for(int j=0;j<guidePlans[id].length;j++)text(guidePlans[id][j]+" • "+guideTargets[id][j]+(guidePlans[id][j].equals("Планка")?" сек":" повт."),16,WHITE,false);
+        text("Выбирай посильные повторения и отдыхай при необходимости. При боли, головокружении или необычной одышке прекрати тренировку.",14,MUTED,false);
+        button("Настроить и начать",YELLOW,()->prepareGuide(id));button("Все программы",BLUE,()->showGuidePlans(listPage));
     }
     private void prepareGuide(int id){
         if(guidedPlan>=0){showGuide();return;}
