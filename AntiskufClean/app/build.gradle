@@ -1,4 +1,15 @@
 plugins { id 'com.android.application' }
+
+def privateAssets = providers.gradleProperty('personalAssetsDir').orNull
+def privateKeystore = providers.gradleProperty('personalKeystore').orNull
+def privateAlias = providers.environmentVariable('ANTISKUF_KEY_ALIAS').orNull
+def storeSecret = providers.environmentVariable('ANTISKUF_STORE_PASSWORD').orNull
+def keySecret = providers.environmentVariable('ANTISKUF_KEY_PASSWORD').orNull
+def originalCert = 'c3f0618d38fc8df739c33f4716c65d6865e712e57e68651ea647093606c17771'
+def sha256 = { byte[] bytes ->
+    java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+}
+
 android {
     namespace 'com.antiskuf.app'
     compileSdk 35
@@ -6,15 +17,82 @@ android {
         applicationId 'com.antiskuf.app.personal'
         minSdk 26
         targetSdk 34
-        versionCode 31
-        versionName '0.29.0'
+        versionCode 32
+        versionName '0.30.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    if (privateAssets) {
+        sourceSets.release.assets.srcDir(file(privateAssets))
+    }
+    signingConfigs {
+        if (privateKeystore && privateAlias && storeSecret && keySecret) {
+            personal {
+                storeFile file(privateKeystore)
+                storePassword storeSecret
+                keyAlias privateAlias
+                keyPassword keySecret
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (signingConfigs.findByName('personal') != null) {
+                signingConfig signingConfigs.personal
+            }
+        }
+    }
 }
 
 dependencies {
     implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
+}
+
+// A public debug build checks code only. A personal release must use the
+// privately restored original media and the original signing certificate.
+def verifyPersonalRelease = tasks.register('verifyPersonalRelease') {
+    doLast {
+        if (!privateAssets || !privateKeystore || !privateAlias || !storeSecret || !keySecret) {
+            throw new GradleException('Personal release requires private assets and original signing credentials. Do not publish a code-only APK.')
+        }
+        def assetsRoot = file(privateAssets).canonicalFile
+        def sums = new File(assetsRoot.parentFile, 'SHA256SUMS.txt')
+        if (!assetsRoot.isDirectory() || !sums.isFile()) {
+            throw new GradleException('Original recovery media or SHA256SUMS.txt missing.')
+        }
+        def entries = sums.readLines('UTF-8').findAll { !it.trim().isEmpty() }
+        def seen = new HashSet<String>()
+        def counts = [:].withDefault { 0 }
+        entries.each { line ->
+            def m = line =~ /^([a-f0-9]{64})  assets\/(.+)$/
+            if (!m.matches()) throw new GradleException('Malformed recovery checksum manifest.')
+            def rel = m[0][2]
+            def asset = new File(assetsRoot, rel).canonicalFile
+            if (!asset.toPath().startsWith(assetsRoot.toPath()) || !seen.add(rel) ||
+                    !asset.isFile() || sha256(asset.bytes) != m[0][1]) {
+                throw new GradleException('Missing, duplicate or modified original asset: ' + rel)
+            }
+            counts[rel.tokenize('/')[0]]++
+        }
+        if (seen.size() < 406 || counts.personal < 17 || counts.frames < 164 ||
+                counts.smooth < 118 || counts.motion < 70 || counts.timing < 33 || counts.food < 4 ||
+                !seen.contains('personal/approved_hero.jpg') ||
+                !seen.contains('personal/motivation.jpg')) {
+            throw new GradleException('Original media collection is incomplete.')
+        }
+        def ks = java.security.KeyStore.getInstance(file(privateKeystore), storeSecret.toCharArray())
+        def cert = ks.getCertificate(privateAlias)
+        if (!ks.isKeyEntry(privateAlias) || cert == null || sha256(cert.encoded) != originalCert) {
+            throw new GradleException('Signing certificate differs from ANTISKUF Personal 0.28.0/0.29.0. Update would be incompatible.')
+        }
+        if (!(ks.getKey(privateAlias, keySecret.toCharArray()) instanceof java.security.PrivateKey)) {
+            throw new GradleException('Original signing private key unavailable.')
+        }
+        logger.lifecycle('Personal release inputs validated: original artwork and matching certificate.')
+    }
+}
+tasks.configureEach { t ->
+    if (t.name == 'preReleaseBuild') t.dependsOn(verifyPersonalRelease)
 }
