@@ -101,6 +101,47 @@ def verifyPersonalRelease = tasks.register('verifyPersonalRelease') {
         if (!(ks.getKey(privateAlias, keySecret.toCharArray()) instanceof java.security.PrivateKey)) {
             throw new GradleException('Original signing private key unavailable.')
         }
+        // A polished release must cover the entire exercise catalog, not just legacy clips.
+        def catalogSource = new File(project.projectDir, 'src/main/java/com/antiskuf/app/ExerciseMedia.java').getText('UTF-8')
+        def ids = (catalogSource =~ /\bitem\("([a-z0-9_]+)"/).collect { it[1] }
+        if (ids.isEmpty() || ids.toSet().size() != ids.size()) {
+            throw new GradleException('Exercise catalog IDs are missing or duplicated.')
+        }
+        def approvedMotion = new File(assetsRoot, 'verified_motion')
+        def approval = new File(approvedMotion, 'reviewed.txt')
+        if (!approval.isFile() || approval.readLines('UTF-8').collect { it.trim() }.findAll { it }.toSet() != ids.toSet()) {
+            throw new GradleException('Visual review is incomplete: every catalog exercise needs a reviewed motion clip.')
+        }
+        ids.each { id ->
+            def folder = new File(approvedMotion, id)
+            def timingFile = new File(folder, 'timing.txt')
+            def frames = folder.listFiles()?.findAll { it.name ==~ /[0-9]+\.jpg/ } ?: []
+            if (!timingFile.isFile() || frames.size() < 12 || frames.size() > 96) {
+                throw new GradleException("Missing or incomplete reviewed clip: ${id}")
+            }
+            def timing = timingFile.readLines('UTF-8')
+            if (timing.size() != 2) throw new GradleException("Invalid timing: ${id}")
+            long duration = timing[0].toLong()
+            def offsets = timing[1].split(',').collect { it.toLong() }
+            if (duration <= 0 || offsets.size() != frames.size() || offsets[0] != 0L ||
+                    offsets[-1] >= duration || offsets.collate(2, 1, false).any { it[1] <= it[0] }) {
+                throw new GradleException("Invalid frame timing: ${id}")
+            }
+            def gaps = offsets.collate(2, 1, false).collect { it[1]-it[0] } + [duration-offsets[-1]]
+            if (gaps.any { it > 125L }) throw new GradleException("Frame cadence is too sparse: ${id}")
+            def dimensions = null
+            for (int i=0; i<frames.size(); i++) {
+                def frame = new File(folder, "${i}.jpg")
+                if (!frame.isFile()) throw new GradleException("Missing frame ${id}/${i}")
+                def image = javax.imageio.ImageIO.read(frame)
+                if (image == null) throw new GradleException("Unreadable frame ${id}/${i}")
+                def size = [image.width,image.height]
+                if (dimensions == null) dimensions = size
+                else if (dimensions != size) throw new GradleException("Mixed frame dimensions: ${id}")
+                image.flush()
+            }
+        }
+        logger.lifecycle("Motion pack coverage and technical checks passed: ${ids.size()} reviewed clips.")
         logger.lifecycle('Personal release inputs validated: original artwork and matching certificate.')
     }
 }
