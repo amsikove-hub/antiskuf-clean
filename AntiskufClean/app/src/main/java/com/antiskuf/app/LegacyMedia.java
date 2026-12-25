@@ -28,7 +28,7 @@ final class LegacyMedia {
     }
     static InputStream open(Context context, String path) throws IOException {
         // New approved assets must never be shadowed by old media.
-        if(path.startsWith("verified_motion/"))return context.getAssets().open(path);
+        if(path.startsWith("verified_motion/")||path.startsWith("approved_motion/"))return context.getAssets().open(path);
         if(!path.contains("..")&&!path.startsWith("/")){
             File local=new File(saved(context),path);
             if(local.isFile())return new FileInputStream(local);
