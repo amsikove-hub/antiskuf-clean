@@ -23,6 +23,12 @@ final class LogicTest {
   check(CoachData.plan(0,20,20,20)==6,"home regardless of strength");check(CoachData.plan(1,10,0,10)==7,"bar only");check(CoachData.plan(1,0,0,10)==6,"bar unknown");check(CoachData.plan(2,10,10,10)==3,"full park");check(CoachData.plan(2,0,0,0)==4,"beginner park");
   check(CoachData.rounds(0,0,4,90)==1&&CoachData.rounds(2,1,4,90)==1&&CoachData.rounds(2,-1,4,90)==1,"duration and recovery");check(CoachData.rounds(1,0,4,75)==2&&CoachData.rounds(2,0,4,90)==3,"time budget");check(CoachData.estimatedSeconds(4,2,90)==1560,"estimate");check(CoachData.rest(1,0)==120&&CoachData.rest(0,0)==90&&CoachData.rest(2,0)==75,"rest");check(BackupRules.accept("coach_equipment",2)&&!BackupRules.accept("coach_equipment",4),"backup coach");
   FrameTiming ft=FrameTiming.parse("1000","0,100,350,800",4);check(ft.index(0)==0&&ft.index(99)==0&&ft.index(100)==1&&ft.index(999)==3&&ft.index(1000)==0,"variable frame durations");check(ft.delay(101)==249&&ft.delay(999)==1,"next frame delay");check(ft.step(0,-1)==3&&ft.step(3,1)==0,"frame stepping");boolean invalid=false;try{FrameTiming.parse("1000","0,100,100,800",4);}catch(IllegalArgumentException ex){invalid=true;}check(invalid,"bad timestamps");
+  FrameTiming hd=FrameTiming.uniform(160,20);
+  check(hd.duration==3200&&hd.starts.length==160,"HD animation duration and count");
+  for(int i=0;i<160;i++){check(hd.index(i*20L)==i&&hd.index(i*20L+19)==i,"HD frame timing "+i);}
+  check(hd.index(3200)==0&&hd.step(159,1)==0&&hd.step(0,-1)==159,"HD animation loop continuity");
+  FrameTiming maxHd=FrameTiming.uniform(240,20);
+  check(maxHd.duration==4800&&maxHd.index(4799)==239&&maxHd.index(4800)==0,"240 frame compatibility");
   check(CoachData.effortTarget(12,3)==9&&CoachData.effortTarget(1,3)==1&&CoachData.effortTarget(12,2)==12&&CoachData.effortRounds(3,3)==1,"heavy session adjustment");
   check(AssistantLogic.intent("Как мои успехи сейчас")==AssistantLogic.PROGRESS,"speech progress");
   check(AssistantLogic.intent("Сколько ждать между подходами то")==AssistantLogic.REST,"speech rest");
