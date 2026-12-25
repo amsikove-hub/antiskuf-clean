@@ -93,7 +93,7 @@ final class ExerciseMedia {
  private static final java.util.concurrent.ExecutorService DECODER=java.util.concurrent.Executors.newFixedThreadPool(2);
  private final String id;private java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);private final RectF targetRect=new RectF();
  private Movie movie;private FrameTiming timing;private long last;private double elapsed;private boolean playing=true,slow=false,smooth=false,canSmooth=false,sourceFrames=false,loading=false,loaded=false;
- private int generation;private java.util.concurrent.Future<?> pending;private final String smoothFolder;
+ private int generation;private java.util.concurrent.Future<?> pending;private final String smoothFolder;private final boolean muscleAvailable;private boolean showMuscles=true;
  private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
  private com.google.mlkit.vision.pose.PoseDetector poseDetector;
  private float[][] poseFrames;
@@ -147,22 +147,31 @@ final class ExerciseMedia {
   guidePaint.setColor(0xd0e1f4ff);
   for(int j:new int[]{11,12,13,14,15,16,23,24,25,26,27,28}){int k=j*3;if(q[k+2]>=.85f)c.drawCircle(targetRect.left+q[k]*w,targetRect.top+q[k+1]*h,Math.max(1.6f,w/180f),guidePaint);}
  }
- private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;}
- Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"approved_motion","photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
+ private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;boolean muscles;}
+ Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"approved_motion","photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;muscleAvailable=found!=null&&exists(found+"muscles/0.jpg");sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
  private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
  boolean hasSmooth(){return canSmooth;}
+ boolean hasMuscleMotion(){return muscleAvailable;}
+ void toggleMuscles(){if(!muscleAvailable||loading)return;showMuscles=!showMuscles;load(true);}
  boolean hasFrames(){return sourceFrames;}
  private Clip decode(boolean preferSmooth){
   if(preferSmooth&&smoothFolder==null)return decode(false);Clip clip=new Clip();clip.smooth=preferSmooth;String folder=preferSmooth?smoothFolder:"frames/"+id+"/";
+  String timingFolder=folder;
+  if(preferSmooth&&showMuscles&&muscleAvailable){
+   int n=0;while(n<96&&exists(folder+n+".jpg"))n++;
+   boolean complete=n>0&&!exists(folder+n+".jpg")&&!exists(folder+"muscles/"+n+".jpg");
+   for(int i=0;complete&&i<n;i++)complete=exists(folder+"muscles/"+i+".jpg");
+   if(complete){folder+="muscles/";clip.muscles=true;}
+  }
   // Bound memory use for dense source sequences while preserving the original files.
   int count=0;
   while(count<96 && exists(folder+count+".jpg"))count++;
   int sample=1;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
   try(InputStream in=LegacyMedia.open(getContext(),folder+"0.jpg")){BitmapFactory.decodeStream(in,null,bounds);while(Math.max(bounds.outWidth,bounds.outHeight)/sample>960||(long)bounds.outWidth*bounds.outHeight*count*4/(sample*(long)sample)>48L*1024*1024)sample*=2;}catch(Exception ignored){}
   for(int i=0;i<count;i++){if(Thread.currentThread().isInterrupted()){for(Bitmap old:clip.frames)old.recycle();return null;}try(InputStream in=LegacyMedia.open(getContext(),folder+i+".jpg")){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inPreferredConfig=Bitmap.Config.ARGB_8888;opt.inSampleSize=sample;Bitmap b=BitmapFactory.decodeStream(in,null,opt);if(b==null)break;if(!clip.frames.isEmpty()&&(b.getWidth()!=clip.frames.get(0).getWidth()||b.getHeight()!=clip.frames.get(0).getHeight())){b.recycle();break;}clip.frames.add(b);}catch(Exception ex){break;}}
-  if(preferSmooth&&clip.frames.size()!=count){for(Bitmap b:clip.frames)b.recycle();return decode(false);}
+  if(preferSmooth&&clip.frames.size()!=count){for(Bitmap b:clip.frames)b.recycle();if(clip.muscles){showMuscles=false;return decode(true);}return decode(false);}
   if(!clip.frames.isEmpty()){
-   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),preferSmooth?folder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth){for(Bitmap b:clip.frames)b.recycle();return decode(false);}clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
+   try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(LegacyMedia.open(getContext(),preferSmooth?timingFolder+"timing.txt":"timing/"+id+".txt"),java.nio.charset.StandardCharsets.UTF_8))){clip.timing=FrameTiming.parse(in.readLine(),in.readLine(),clip.frames.size());}catch(Exception ex){if(preferSmooth){for(Bitmap b:clip.frames)b.recycle();if(clip.muscles){showMuscles=false;return decode(true);}return decode(false);}clip.timing=FrameTiming.uniform(clip.frames.size(),clip.frames.size()>=10?150:clip.frames.size()>=8?220:300);}
   }else if(preferSmooth)return decode(false);
   else{try(InputStream in=LegacyMedia.open(getContext(),"motion/"+id+".gif")){clip.movie=Movie.decodeStream(in);}catch(Exception ignored){}}
   return clip;
@@ -172,7 +181,7 @@ final class ExerciseMedia {
   pending=DECODER.submit(()->{Clip clip=decode(preferSmooth);if(clip==null)return;post(()->{
    if(request!=generation||!isAttachedToWindow()){for(Bitmap b:clip.frames)b.recycle();return;}
    advanceClock(SystemClock.uptimeMillis());double phase=timing==null?0.0:(elapsed%timing.duration)/timing.duration;
-   resetPose();java.util.ArrayList<Bitmap> previous=frames;frames=clip.frames;for(Bitmap b:previous)b.recycle();movie=clip.movie;timing=clip.timing;smooth=clip.smooth;if(preferSmooth&&!smooth)canSmooth=false;
+   resetPose();java.util.ArrayList<Bitmap> previous=frames;frames=clip.frames;for(Bitmap b:previous)b.recycle();movie=clip.movie;timing=clip.timing;smooth=clip.smooth;if(preferSmooth&&muscleAvailable)showMuscles=clip.muscles;if(preferSmooth&&!smooth)canSmooth=false;
    sourceFrames=!frames.isEmpty();loading=false;loaded=true;pending=null;elapsed=timing==null?0:phase*timing.duration;last=0;
    setLayerType(movie!=null?View.LAYER_TYPE_SOFTWARE:View.LAYER_TYPE_NONE,null);invalidate();post(this::scanPose);
   });});invalidate();
