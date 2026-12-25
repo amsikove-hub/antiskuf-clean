@@ -23,7 +23,7 @@ def main():
         names = set(apk.namelist())
         for ident, label, category in catalog:
             found = False
-            for root in ("approved_motion", "photo_motion", "verified_motion", "original_smooth", "smooth"):
+            for root in ("verified_motion", "approved_motion", "photo_motion", "original_smooth", "smooth"):
                 prefix = f"assets/{root}/{ident}/"
                 frames = sorted(int(m.group(1)) for n in names if (m := re.fullmatch(re.escape(prefix)+r"(\d+)\.jpg", n)))
                 if not frames:
@@ -32,14 +32,14 @@ def main():
                     duration_line, offsets_line = apk.read(prefix+"timing.txt").decode("utf-8").splitlines()
                     duration = int(duration_line)
                     offsets = [int(x) for x in offsets_line.split(",")]
-                    if not (12 <= len(frames) <= 96 and frames == list(range(len(frames))) and len(offsets) == len(frames)
+                    if not (12 <= len(frames) <= 240 and frames == list(range(len(frames))) and len(offsets) == len(frames)
                             and offsets[0] == 0 and offsets[-1] < duration and all(b > a for a,b in zip(offsets,offsets[1:]))):
                         raise ValueError("Invalid frame indices or timing")
                 except (KeyError, ValueError, UnicodeError) as exc:
                     invalid.append((ident, str(exc)))
                     continue
                 valid.append(ident)
-                if root == "approved_motion":
+                if root == "verified_motion" and len(frames) >= 160 and max([b-a for a,b in zip(offsets,offsets[1:])]+[duration-offsets[-1]]) <= 25:
                     clean.append(ident)
                 found = True
                 break
