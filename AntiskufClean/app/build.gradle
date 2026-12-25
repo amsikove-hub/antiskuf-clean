@@ -119,7 +119,7 @@ def verifyPersonalRelease = tasks.register('verifyPersonalRelease') {
             def folder = new File(approvedMotion, id)
             def timingFile = new File(folder, 'timing.txt')
             def frames = folder.listFiles()?.findAll { it.name ==~ /[0-9]+\.jpg/ } ?: []
-            if (!timingFile.isFile() || frames.size() < 12 || frames.size() > 96) {
+            if (!timingFile.isFile() || frames.size() < 160 || frames.size() > 240) {
                 throw new GradleException("Missing or incomplete reviewed clip: ${id}")
             }
             def timing = timingFile.readLines('UTF-8')
@@ -131,7 +131,7 @@ def verifyPersonalRelease = tasks.register('verifyPersonalRelease') {
                 throw new GradleException("Invalid frame timing: ${id}")
             }
             def gaps = offsets.collate(2, 1, false).collect { it[1]-it[0] } + [duration-offsets[-1]]
-            if (gaps.any { it > 125L }) throw new GradleException("Frame cadence is too sparse: ${id}")
+            if (gaps.any { it > 25L }) throw new GradleException("Frame cadence is too sparse: ${id}")
             def dimensions = null
             for (int i=0; i<frames.size(); i++) {
                 def frame = new File(folder, "${i}.jpg")
@@ -139,6 +139,7 @@ def verifyPersonalRelease = tasks.register('verifyPersonalRelease') {
                 def image = javax.imageio.ImageIO.read(frame)
                 if (image == null) throw new GradleException("Unreadable frame ${id}/${i}")
                 def size = [image.width,image.height]
+                if (Math.max(image.width,image.height) < 900 || Math.min(image.width,image.height) < 500) throw new GradleException("HD frame required: ${id}/${i}")
                 if (dimensions == null) dimensions = size
                 else if (dimensions != size) throw new GradleException("Mixed frame dimensions: ${id}")
                 image.flush()
