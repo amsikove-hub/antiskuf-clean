@@ -185,10 +185,12 @@ final class ExerciseMedia {
   boolean ready(int index){return cache.containsKey(index)||failed.contains(index);}
  }
  private static final class Clip {java.util.ArrayList<Bitmap> frames=new java.util.ArrayList<>();Movie movie;FrameTiming timing;boolean smooth;boolean muscles;String denseFolder;int denseSample;Bitmap first;}
- Player(Context c,String id){super(c);this.id=id;String found=null;for(String root:new String[]{"approved_motion","photo_motion","verified_motion","original_smooth","smooth"}){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;muscleAvailable=found!=null&&exists(found+"muscles/0.jpg");sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
+ Player(Context c,String id){this(c,id,false);}
+ Player(Context c,String id,boolean legacyOnly){super(c);this.id=id;String found=null;String[] roots=legacyOnly?new String[]{"photo_motion","original_smooth","smooth"}:new String[]{"verified_motion","approved_motion","photo_motion","original_smooth","smooth"};for(String root:roots){String dir=root+"/"+id+"/";if(exists(dir+"timing.txt")&&exists(dir+"0.jpg")){found=dir;break;}}smoothFolder=found;canSmooth=found!=null;muscleAvailable=found!=null&&exists(found+"muscles/0.jpg");sourceFrames=exists("frames/"+id+"/0.jpg")||canSmooth;setContentDescription("Фотографическая анимация упражнения");}
  private boolean exists(String path){try(InputStream in=LegacyMedia.open(getContext(),path)){return true;}catch(Exception ignored){return false;}}
  boolean hasSmooth(){return canSmooth;}
  boolean hasMuscleMotion(){return muscleAvailable;}
+ boolean hasGuideFrames(){return sourceFrames&&(smoothFolder==null||(!smoothFolder.startsWith("verified_motion/")&&!smoothFolder.startsWith("approved_motion/")&&!exists(smoothFolder+"96.jpg")));}
  void toggleMuscles(){if(!muscleAvailable||loading)return;showMuscles=!showMuscles;load(true);}
  boolean hasFrames(){return sourceFrames;}
  private Clip decode(boolean preferSmooth){
